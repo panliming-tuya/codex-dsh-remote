@@ -5,13 +5,18 @@
 <dict>
   <key>Label</key>
   <string>com.obcc.dsh-phone-tunnel</string>
-  <!-- 先清掉服务器上占着端口的僵尸隧道会话，否则 ExitOnForwardFailure 会直接退出 -->
+  <!-- 具体重连与退避逻辑在 tunnel-supervisor.sh 里；launchd 只负责保活兜底。 -->
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/sh</string>
-    <string>-c</string>
-    <string>ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new {{SERVER_USER}}@{{SERVER_HOST}} 'for p in $(ss -lntp 2>/dev/null | awk "/:{{TUNNEL_REMOTE_PORT}} /{print \$0}" | grep -o "pid=[0-9]*" | cut -d= -f2); do kill \$p 2>/dev/null; done' >/dev/null 2>&1 || true; exec /usr/bin/ssh -N -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -R 127.0.0.1:{{TUNNEL_REMOTE_PORT}}:127.0.0.1:{{DSH_LOCAL_PORT}} {{SERVER_USER}}@{{SERVER_HOST}}</string>
+    <string>{{PROJECT_DIR}}/deploy/tunnel-supervisor.sh</string>
   </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>SERVER_USER</key><string>{{SERVER_USER}}</string>
+    <key>SERVER_HOST</key><string>{{SERVER_HOST}}</string>
+    <key>TUNNEL_REMOTE_PORT</key><string>{{TUNNEL_REMOTE_PORT}}</string>
+    <key>DSH_LOCAL_PORT</key><string>{{DSH_LOCAL_PORT}}</string>
+  </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>15</integer>

@@ -1,0 +1,62 @@
+#!/bin/bash
+# 反向隧道守护：断线自动重连，失败按指数退避。
+#
+# 单独跑一次 success 会把退避重置；端口被僵尸会话占住时会先清理再重试。
+# launchd 只需 KeepAlive 兜底（本脚本本身很少退出）。
+set -uo pipefail
+
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+
+SERVER_USER="${SERVER_USER:?}"
+SERVER_HOST="${SERVER_HOST:?}"
+TUNNEL_REMOTE_PORT="${TUNNEL_REMOTE_PORT:?}"
+DSH_LOCAL_PORT="${DSH_LOCAL_PORT:?}"
+LOG="${TUNNEL_LOG:-/tmp/dsh-webview-tunnel.log}"
+
+BASE_DELAY=15
+MAX_DELAY=300
+delay=$BASE_DELAY
+failures=0
+
+log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$*" >>"$LOG"; }
+
+# 清掉服务器上占着转发端口的僵尸会话（断线后 sshd 有时不回收）
+reap_zombie() {
+    ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new \
+        "${SERVER_USER}@${SERVER_HOST}" \
+        "for p in \$(ss -lntp 2>/dev/null | awk '/:${TUNNEL_REMOTE_PORT} /{print \$0}' | grep -o 'pid=[0-9]*' | cut -d= -f2); do kill \$p 2>/dev/null; done" \
+        >/dev/null 2>&1 || true
+}
+
+while true; do
+    reap_zombie
+
+    started=$(date +%s)
+    log "tunnel connecting (attempt $((failures + 1)), backoff ${delay}s)"
+
+    ssh -N \
+        -o BatchMode=yes \
+        -o ExitOnForwardFailure=yes \
+        -o ServerAliveInterval=30 \
+        -o ServerAliveCountMax=3 \
+        -o ConnectTimeout=10 \
+        -o StrictHostKeyChecking=accept-new \
+        -R "127.0.0.1:${TUNNEL_REMOTE_PORT}:127.0.0.1:${DSH_LOCAL_PORT}" \
+        "${SERVER_USER}@${SERVER_HOST}" >>"$LOG" 2>&1
+
+    rc=$?
+    lived=$(( $(date +%s) - started ))
+
+    # 撑过 60 秒视为一次有效运行，重置退避
+    if [ "$lived" -ge 60 ]; then
+        failures=0
+        delay=$BASE_DELAY
+    else
+        failures=$((failures + 1))
+        delay=$(( delay * 2 ))
+        [ "$delay" -gt "$MAX_DELAY" ] && delay=$MAX_DELAY
+    fi
+
+    log "tunnel exited rc=${rc} after ${lived}s; next retry in ${delay}s"
+    sleep "$delay"
+done
