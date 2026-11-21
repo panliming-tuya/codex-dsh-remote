@@ -12,6 +12,8 @@ SERVER_HOST="${SERVER_HOST:?}"
 TUNNEL_REMOTE_PORT="${TUNNEL_REMOTE_PORT:?}"
 DSH_LOCAL_PORT="${DSH_LOCAL_PORT:?}"
 TUNNEL_PROXY_PORT="${TUNNEL_PROXY_PORT:-7891}"
+TERM_LOCAL_PORT="${TERM_LOCAL_PORT:-7681}"
+TERM_REMOTE_PORT="${TERM_REMOTE_PORT:-8766}"
 LOG="${TUNNEL_LOG:-/tmp/dsh-webview-tunnel.log}"
 
 BASE_DELAY=15
@@ -25,8 +27,11 @@ log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$*" >>"$LOG"; }
 reap_zombie() {
     ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new \
         "${SERVER_USER}@${SERVER_HOST}" \
-        "for p in \$(ss -lntp 2>/dev/null | awk '/:${TUNNEL_REMOTE_PORT} /{print \$0}' | grep -o 'pid=[0-9]*' | cut -d= -f2); do kill \$p 2>/dev/null; done" \
-        >/dev/null 2>&1 || true
+        "for port in ${TUNNEL_REMOTE_PORT} ${TERM_REMOTE_PORT}; do
+           for p in \$(ss -lntp 2>/dev/null | grep \":\${port} \" | grep -o 'pid=[0-9]*' | cut -d= -f2); do
+             kill \$p 2>/dev/null
+           done
+         done" >/dev/null 2>&1 || true
 }
 
 while true; do
@@ -44,6 +49,7 @@ while true; do
         -o ConnectTimeout=10 \
         -o StrictHostKeyChecking=accept-new \
         -R "127.0.0.1:${TUNNEL_REMOTE_PORT}:127.0.0.1:${DSH_LOCAL_PORT}" \
+        -R "127.0.0.1:${TERM_REMOTE_PORT}:127.0.0.1:${TERM_LOCAL_PORT}" \
         "${SERVER_USER}@${SERVER_HOST}" >>"$LOG" 2>&1
 
     rc=$?

@@ -17,6 +17,7 @@ set -euo pipefail
 DSH_PORT="${DSH_PORT:-28443}"
 TUNNEL_REMOTE_PORT="${TUNNEL_REMOTE_PORT:-8765}"
 SSH_PORT="${SSH_PORT:-22}"
+TERM_REMOTE_PORT="${TERM_REMOTE_PORT:-8766}"
 DSH_AUTHORITY="${DSH_AUTHORITY:-127.0.0.1:61784}"
 PREFIX="${PREFIX:-}"
 
@@ -44,6 +45,15 @@ map \$http_upgrade \$dsh_connection_upgrade {
 }
 MAP
 
+# 2a) 终端入口的独立口令（只生成一次）
+if [ ! -f "${PREFIX}/etc/nginx/dsh-term.htpasswd" ]; then
+    TERM_PASS=$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | cut -c1-16)
+    printf 'dsh:%s\n' "$(openssl passwd -apr1 "$TERM_PASS")" > "${PREFIX}/etc/nginx/dsh-term.htpasswd"
+    printf '%s\n' "$TERM_PASS" > "${PREFIX}/root/dsh-term-password.txt" 2>/dev/null || true
+    chmod 644 "${PREFIX}/etc/nginx/dsh-term.htpasswd"
+    echo "终端口令已生成：$TERM_PASS"
+fi
+
 # 2) 站点：只监听回环，公网不暴露
 cat > "${PREFIX}/etc/nginx/sites-available/dsh" <<SITE
 # DSH 入口：只监听回环，不对外暴露。
@@ -53,6 +63,20 @@ server {
     server_name _;
 
     client_max_body_size 50m;
+
+    # 手机端终端（ttyd + codex resume），独立 basic auth
+    location /term/ {
+        auth_basic           "DSH terminal";
+        auth_basic_user_file ${PREFIX}/etc/nginx/dsh-term.htpasswd;
+
+        proxy_pass http://127.0.0.1:${TERM_REMOTE_PORT}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$http_host;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection \$dsh_connection_upgrade;
+        proxy_read_timeout 3600s;
+        proxy_buffering off;
+    }
 
     location / {
         proxy_pass http://127.0.0.1:${TUNNEL_REMOTE_PORT};

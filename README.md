@@ -73,7 +73,7 @@ HY2_OBFS=<salamander 密码> HY2_SNI=<伪装域名> \
 ./deploy/install-macos.sh
 ```
 
-装上五个 launchd 启动项：
+装上六个 launchd 启动项：
 
 | 启动项 | 作用 |
 | :--- | :--- |
@@ -82,6 +82,7 @@ HY2_OBFS=<salamander 密码> HY2_SNI=<伪装域名> \
 | `com.obcc.dsh-desktop-forward` | 固定入口 → 自动发现桌面 host 当前端口 |
 | `com.obcc.dsh-cookie` | 每天 04:17 重新签发会话 cookie 并推到服务器 |
 | `com.obcc.dsh-schedule` | 每 5 分钟核对静默时段，按需启停隧道与其出站 |
+| `com.obcc.dsh-term` | ttyd 终端入口（`codex resume`），仅绑 127.0.0.1 |
 
 日志在 `/tmp/dsh-webview-{tunnel,forward,cookie}.log`。
 卸载用 `./deploy/uninstall-macos.sh`。
@@ -114,6 +115,20 @@ payload: {version:1, authority, issuedAt, expiresAt}
 - `deploy/mint-cookie.sh` 签发 → 推到服务器 `/etc/nginx/snippets/dsh-cookie.conf`
 - nginx 对该 location 注入 `Cookie` 头
 - `com.obcc.dsh-cookie` 每天重签一次
+
+## 手机终端（可选）
+
+除了 DSH 的 WebView，还挂了一个网页终端，用来在手机上 `codex resume`：
+
+```
+https://<服务器IP>:28443/term/     ← 端口与 DSH 相同，走同一条隧道
+用户名 dsh，口令在服务器 /root/dsh-term-password.txt
+```
+
+- 本机 `ttyd` 只绑 `127.0.0.1:7681`，经隧道第二路 `-R 127.0.0.1:8766` 暴露
+- 服务器 nginx 做 basic auth，口令不随仓库分发
+- **注意**：这是新起一个 `codex` 进程读同一份 rollout 文件，只能看到已落盘的历史并继续对话；
+  看不到另一个进程里正在流式输出的那一轮，也不要和桌面 App 同时写同一个会话
 
 ## 静默时段
 

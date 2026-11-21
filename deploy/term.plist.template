@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 由 scripts/render-config.js 从 config.env 生成，不要手改。 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.obcc.dsh-term</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/bin/ttyd</string>
+    <string>-i</string><string>127.0.0.1</string>
+    <string>-p</string><string>{{TERM_LOCAL_PORT}}</string>
+    <string>-W</string>
+    <string>-t</string><string>fontSize=13</string>
+    <string>-t</string><string>disableLeaveAlert=true</string>
+    <string>{{PROJECT_DIR}}/deploy/term.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>HOME</key><string>{{HOME_DIR}}</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>/tmp/dsh-webview-term.log</string>
+  <key>StandardErrorPath</key><string>/tmp/dsh-webview-term.log</string>
+</dict>
+</plist>

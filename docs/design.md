@@ -165,6 +165,20 @@ token 存起来复用"。
 轮询在唤醒后会立即补一次，状态最终一致。脚本自己记录 `schedule.state`，
 只在状态翻转时写日志，平时无噪音。
 
+## 7.3 手机终端：为什么只能 resume，不能实时
+
+Codex 与 DSH 的关键差别：DSH 有自带 Web UI（HTTP），一个 WebView 就能共享同一进程；
+Codex 只有 **unix socket 上的 JSON-RPC**（`~/.codex/ipc/ipc.sock`），没有 Web 界面。
+
+所以走 `ttyd + codex resume`：能读同一份 rollout 文件、接着聊，但**是新进程**，
+看不到另一个进程里正在流式输出的那一轮。若两边同时写同一个会话，还会互相干扰。
+
+要真正做到实时，唯一办法是让 Codex 本身跑在 tmux 里，两端 attach 同一会话
+（同一进程），否则无解。
+
+官方 `remote-control` 本可解决，但需要 workspace 开通；实测返回
+`codex_workspace_access_denied`（HTTP 403）。
+
 ## 8. LiveShare 与这套方案的关系
 
 DSH 自带一个可选的 LiveShare 能力（`dsh-experimental-liveshare`），用于**把会话分享给

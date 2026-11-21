@@ -22,7 +22,7 @@ if ! ssh -o BatchMode=yes -o ConnectTimeout=8 \
   exit 1
 fi
 
-for name in tunnel-proxy tunnel forward cookie schedule; do
+for name in tunnel-proxy tunnel forward cookie schedule term; do
   label="com.obcc.dsh-${name}"
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
   cp "$ROOT/deploy/$name.plist" "$AGENTS/$label.plist"
