@@ -9,6 +9,7 @@ keystore.jks
 # 由 render-config.js 生成，只有 .template 入库
 deploy/tunnel.plist
 deploy/forward.plist
+deploy/cookie.plist
 app/res/values/config.xml
 app/res/xml/network_security_config.xml
 

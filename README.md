@@ -7,11 +7,18 @@
 这个会话里继续对话，不需要重开。
 
 ```
-手机 App ──http──> <服务器>:8765 ──ssh -R──> Mac 127.0.0.1:51682
-                                                  │ 端口自动发现
-                                                  ▼
-                                     DSH 桌面 host（端口每次启动随机）
+手机 (需开代理/VPN)
+  └─ Hysteria2 (UDP) ─> VPS
+        └─ OUTPUT DNAT ─> 127.0.0.1:28443 (nginx 注入会话 cookie)
+             └─ 127.0.0.1:8765
+                  └─ SSH 反向隧道（经 Clash）─> Mac:51682
+                                                   │ 端口自动发现
+                                                   ▼
+                                      DSH 桌面 host（端口每次启动随机）
 ```
+
+DSH 的公网入口**不监听任何端口**：nginx 只绑 `127.0.0.1`，外部扫描看不到；手机必须
+开代理才能把流量送进服务器。
 
 ## 为什么需要服务器
 
@@ -25,11 +32,15 @@ VPS 做纯转发：Mac 主动 `ssh -R` 把端口顶上去，服务器不跑任�
 编辑 `config.env`（唯一的配置源）：
 
 ```ini
-DSH_PUBLIC_URL=http://<服务器地址>:8765/
-TUNNEL_PUBLIC_PORT=8765
-SERVER_HOST=<服务器地址>
+DSH_PUBLIC_URL=http://192.0.2.21:28443/  # 公网 IP 字面量，不需要 DNS
+TUNNEL_PUBLIC_PORT=28443                   # nginx 在服务器回环上的端口
+TUNNEL_REMOTE_PORT=8765                    # ssh -R 绑定的回环端口
+SERVER_HOST=192.0.2.21
 SERVER_USER=root
 DSH_LOCAL_PORT=51682
+CLASH_PROXY_PORT=7890                      # 隧道经本机 Clash 出去
+DSH_AUTHORITY=127.0.0.1:61784              # nginx 改写后的 Host；cookie 绑定它（只是个 loopback 标签，与真实端口无关）
+DSH_COOKIE_DAYS=30                         # 会话 cookie 有效期
 APP_NAME=DSH
 ```
 
@@ -39,25 +50,32 @@ APP_NAME=DSH
 ssh root@<服务器地址> 'bash -s' < deploy/server-bootstrap.sh
 ```
 
-它会打开 `GatewayPorts clientspecified`（让 `-R` 能绑定公网）和客户端保活
-（Mac 休眠后服务器约 90 秒回收死会话，避免端口被占住）。确认防火墙/安全组放行
-SSH 端口和 `TUNNEL_PUBLIC_PORT`。
+再部署入口站点（nginx 回环反代 + cookie 注入位 + OUTPUT DNAT，幂等可重跑）：
+
+```sh
+ssh root@<服务器地址> 'bash -s' < deploy/server-site.sh
+```
+
+可覆盖的变量：`DSH_PORT`(28443)、`TUNNEL_REMOTE_PORT`(8765)、
+`DSH_AUTHORITY`(127.0.0.1:61784)、`SERVER_IP`(自动探测)。
+加 `PREFIX=/tmp/dry` 只渲染不改线上，便于 diff。
 
 ### 3. Mac
 
 ```sh
-ssh-copy-id root@<服务器地址>      # 一次性，后续隧道免密
+ssh-copy-id root@<服务器地址>      # 一次性
 ./deploy/install-macos.sh
 ```
 
-装上两个 launchd 启动项：
+装上三个 launchd 启动项：
 
 | 启动项 | 作用 |
-| --- | --- |
-| `com.obcc.dsh-phone-tunnel` | 反向隧道，断线自动重连 |
+| :--- | :--- |
+| `com.obcc.dsh-phone-tunnel` | 反向隧道，断线自动重连，**经 Clash 出站** |
 | `com.obcc.dsh-desktop-forward` | 固定入口 → 自动发现桌面 host 当前端口 |
+| `com.obcc.dsh-cookie` | 每天 04:17 重新签发会话 cookie 并推到服务器 |
 
-日志在 `/tmp/dsh-webview-tunnel.log`、`/tmp/dsh-webview-forward.log`。
+日志在 `/tmp/dsh-webview-{tunnel,forward,cookie}.log`。
 卸载用 `./deploy/uninstall-macos.sh`。
 
 ### 4. App
@@ -69,33 +87,45 @@ adb install -r dsh-webview.apk
 
 不依赖 Gradle，用 SDK 自带的 aapt2 / d8 / apksigner 直接出包。
 
-## 首次登录
+## 认证：为什么不走 token
 
-DSH 的浏览器认证要求先做一次 token 交换：从 DSH 启动时打印的 URL 里拿 `?token=…`。
+DSH 的浏览器会话靠一次性 launch token 交换 cookie。但这个 token **每次启动随机生成、
+只存在进程内存**（不落日志、不落 cookie 库、stdout 是 unix socket），外部拿不到。
 
-```sh
-grep -o 'http://[^ ]*token=[A-Za-z0-9_-]*' ~/.dsh/logs/startup-*.log | tail -1
+而 cookie 本身是 HMAC 签名的：
+
+```
+名称: dsh-auth- + base64url(sha256(authority))
+值:   v1.{base64url(payload)}.{base64url(HMAC-SHA256(secret, payload))}
+payload: {version:1, authority, issuedAt, expiresAt}
 ```
 
-把整条链接填进 `config.env` 的 `DSH_TOKEN_URL`，重跑 `./app/build.sh` 装上。首次打开后
-App 用这个 token 换 cookie（默认 30 天），之后直接打开 `DSH_PUBLIC_URL` 即可。
+`secret` 就在 `~/.dsh/.credentials.yaml` 的 `client-connection/browser-session` 里，
+所以 Mac 侧可以离线签发，等效于完成 token 交换，且可无限续期：
+
+- `deploy/mint-cookie.sh` 签发 → 推到服务器 `/etc/nginx/snippets/dsh-cookie.conf`
+- nginx 对该 location 注入 `Cookie` 头
+- `com.obcc.dsh-cookie` 每天重签一次
 
 ## 目录
 
 | 路径 | 内容 |
-| --- | --- |
+| :--- | :--- |
 | `config.env` | 唯一配置源 |
 | `scripts/render-config.js` | 生成 App 资源与 launchd 配置 |
 | `app/` | Android 客户端（单 Activity + WebView） |
 | `deploy/server-bootstrap.sh` | 服务器 sshd 准备 |
 | `deploy/desktop-forward.js` | 桌面端口自动发现转发 |
+| `deploy/mint-cookie.sh` | 签发会话 cookie 并下发 |
 | `deploy/install-macos.sh` | 安装 launchd 启动项 |
 | `docs/design.md` | 设计取舍与踩过的坑 |
 
 ## 已知限制
 
+- **手机必须开代理**才能访问，否则流量到不了服务器（公网端口不监听）
+- 隧道经本机 Clash，**Clash 换节点/断开会导致手机失联**
+- cookie 格式取自 DSH 内部实现，DSH 升级后若鉴权改动需要重新核对
+- `forward.plist` 里写的是 node 的**绝对路径**，升级 node 后要重跑 `./deploy/install-macos.sh`
 - 只有 **DSH 桌面 App 作为宿主**时才能实时流；另起 `dsh --profile web` 是第二个进程，
-  读同一份会话日志会把正在进行的轮次判成「任务已停止」。
-- 链路是**明文 HTTP**（token 和 cookie 不加密）。只在可信网络使用，或按
-  `docs/design.md#https` 自己加 TLS 并填 `CERT_PIN`。
-- 桌面 App 每次启动端口都会变，转发器按连接实时发现，不需要手工同步。
+  读同一份会话日志会把正在进行的轮次判成「任务已停止」
+- 桌面 App 每次启动端口都会变，转发器按连接实时发现，不需要手工同步

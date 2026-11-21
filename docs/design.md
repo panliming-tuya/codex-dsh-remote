@@ -74,13 +74,77 @@ DSH 的 `/api` 有 Host/Origin 栅栏：只接受 loopback、监听地址本身�
 
 另外：`onShowFileChooser` 必须实现，否则网页里的附件上传按钮点了没反应。
 
-## 7. https（可选）
+## 7. 不占公网端口的访问路径
 
-当前默认明文。要上 TLS 的话注意：
+DSH 的入口**不监听任何公网端口**，公网扫不到：
 
-- 证书必须覆盖手机访问用的 hostname/IP，自签需要 `CERT_PIN`（叶证书 SHA-256，小写十六进制）。
-- 不要用 DSH 自己的 `--tls-cert` 去改桌面 App（见第 3 条），在隧道前面加一层 TLS 终结。
-- cookie 会变成 `Secure` + `https:` audience，换协议后手机需要重新做一次 token 交换。
+```
+手机 (VPN) --hysteria2--> VPS --OUTPUT DNAT--> 127.0.0.1:28443 (nginx)
+                              --ssh -R--> Mac:51682 --> DSH
+```
+
+三处关键实现：
+
+1. **nginx 只绑 127.0.0.1**，公网侧完全无监听。
+2. **OUTPUT DNAT**：手机虽然连的是公网 IP，但连接由服务器上的 hysteria 进程发起，
+   所以用 `iptables -t nat -A OUTPUT -d <公网IP> --dport 28443 -j DNAT --to-destination 127.0.0.1:28443`
+   把它导到回环。这台机器 **hairpin NAT 不可用**（实测自己连自己公网 IP 超时），
+   只能走 OUTPUT 链。
+3. **隧道经 Clash 出站**：`-o ProxyCommand=nc -X connect -x 127.0.0.1:7890 %h %p`。
+   实测经代理后服务器看到的源 IP 是另一台 LA 机器，说明确实走了节点。
+
+### Host/Origin 栅栏
+
+实测结论：
+
+| 请求头 | 结果 |
+| :--- | :--- |
+| `Host: 127.0.0.1`、`localhost`、`127.0.0.1:任意端口` | 放行（401，进认证环节） |
+| `Host: <公网IP>:<端口>` | 403 |
+| loopback Host **但** `Origin: http://<公网IP>:<端口>` | **403** |
+
+所以 nginx 必须同时改写两个头，缺一个都会 403：
+
+```nginx
+proxy_set_header Host   127.0.0.1:61784;
+proxy_set_header Origin $dsh_origin;   # 仅当客户端带 Origin 时改写成 loopback
+```
+
+好处是**不需要动 `trustedHosts`，也不需要重启 DSH**——§5 那条改配置的思路被这里取代。
+
+SSE 必须 `proxy_buffering off`，否则流式输出会被攒包。
+
+### WebSocket 升级头（踩过的坑）
+
+只配 buffering 不够。缺 `Upgrade`/`Connection` 时页面能打开、`POST /api/*` 也全 200，
+但界面会一直停在「重新连接中」、工作区列不出会话——实时通道建不起来：
+
+```nginx
+proxy_set_header Upgrade    $http_upgrade;
+proxy_set_header Connection $dsh_connection_upgrade;   # map: 有 upgrade 才 upgrade，否则 close
+```
+
+`authority` 只是个 loopback 标签，**不需要等于 DSH 的真实监听端口**（那个每次启动都变）。
+但 nginx 的 `Host` 与 cookie 的 `authority` 必须**始终一致**，否则 403。
+
+## 7.1 认证：用密钥直接签发 cookie，绕开 launch token
+
+DSH 每个进程 mint 一个**随机** launch token，只存在内存里：不落日志、不进 cookie 库
+（实测 Cookies 表 0 条）、stdout 指向 unix socket。所以外部无法读取，也就不可能"抓一次
+token 存起来复用"。
+
+但 cookie 是 HMAC 签名的，密钥可从 `~/.dsh/.credentials.yaml`
+（`client-connection/browser-session`）读到：
+
+```
+名称: dsh-auth- + base64url(sha256(authority))
+值:   v1.{base64url({version:1,authority,issuedAt,expiresAt})}.{base64url(HMAC-SHA256(secret, body))}
+```
+
+`authority` 取 nginx 改写后的 `127.0.0.1:61784`。Mac 侧离线签发后由 nginx 注入
+`Cookie` 头，手机端零配置、自动续期（`com.obcc.dsh-cookie` 每天重签）。
+
+代价：格式依赖 DSH 内部实现，升级后需重新核对。
 
 ## 8. LiveShare 与这套方案的关系
 

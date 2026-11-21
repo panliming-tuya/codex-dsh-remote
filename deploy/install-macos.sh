@@ -1,5 +1,5 @@
 #!/bin/bash
-# 在 Mac 上安装两个 launchd 启动项：反向隧道 + 桌面端口转发。
+# 在 Mac 上安装三个 launchd 启动项：反向隧道 + 桌面端口转发 + 会话 cookie 续签。
 # 前置：config.env 已填好、到服务器的 SSH 免密登录可用（公钥已加入 authorized_keys）。
 set -euo pipefail
 
@@ -14,7 +14,7 @@ if ! ssh -o BatchMode=yes -o ConnectTimeout=8 \
   exit 1
 fi
 
-for name in tunnel forward; do
+for name in tunnel forward cookie; do
   label="com.obcc.dsh-${name}"
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
   cp "$ROOT/deploy/$name.plist" "$AGENTS/$label.plist"

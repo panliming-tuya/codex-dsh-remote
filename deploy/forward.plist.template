@@ -7,8 +7,7 @@
   <string>com.obcc.dsh-desktop-forward</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/bin/env</string>
-    <string>node</string>
+    <string>{{NODE_BIN}}</string>
     <string>{{PROJECT_DIR}}/deploy/desktop-forward.js</string>
   </array>
   <key>EnvironmentVariables</key>

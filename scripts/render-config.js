@@ -41,8 +41,13 @@ function renderTemplates(config) {
     SERVER_SSH_PORT: config.SERVER_SSH_PORT,
     SERVER_USER: config.SERVER_USER,
     TUNNEL_PUBLIC_PORT: config.TUNNEL_PUBLIC_PORT,
+    TUNNEL_REMOTE_PORT: config.TUNNEL_REMOTE_PORT,
     DSH_LOCAL_PORT: config.DSH_LOCAL_PORT,
     PROJECT_DIR: ROOT,
+    NODE_BIN: process.execPath,
+    CLASH_PROXY_PORT: config.CLASH_PROXY_PORT,
+    DSH_AUTHORITY: config.DSH_AUTHORITY,
+    DSH_COOKIE_DAYS: config.DSH_COOKIE_DAYS,
   };
   const rendered = [];
   for (const name of fs.readdirSync(dir)) {
