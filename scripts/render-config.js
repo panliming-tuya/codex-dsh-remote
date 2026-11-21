@@ -45,7 +45,6 @@ function renderTemplates(config) {
     DSH_LOCAL_PORT: config.DSH_LOCAL_PORT,
     PROJECT_DIR: ROOT,
     NODE_BIN: process.execPath,
-    CLASH_PROXY_PORT: config.CLASH_PROXY_PORT,
     DSH_AUTHORITY: config.DSH_AUTHORITY,
     DSH_COOKIE_DAYS: config.DSH_COOKIE_DAYS,
   };

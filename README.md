@@ -11,7 +11,7 @@
   └─ Hysteria2 (UDP) ─> VPS
         └─ OUTPUT DNAT ─> 127.0.0.1:28443 (nginx 注入会话 cookie)
              └─ 127.0.0.1:8765
-                  └─ SSH 反向隧道（经 Clash）─> Mac:51682
+                  └─ SSH 反向隧道（直连）─> Mac:51682
                                                    │ 端口自动发现
                                                    ▼
                                       DSH 桌面 host（端口每次启动随机）
@@ -38,7 +38,6 @@ TUNNEL_REMOTE_PORT=8765                    # ssh -R 绑定的回环端口
 SERVER_HOST=192.0.2.21
 SERVER_USER=root
 DSH_LOCAL_PORT=51682
-CLASH_PROXY_PORT=7890                      # 隧道经本机 Clash 出去
 DSH_AUTHORITY=127.0.0.1:61784              # nginx 改写后的 Host；cookie 绑定它（只是个 loopback 标签，与真实端口无关）
 DSH_COOKIE_DAYS=30                         # 会话 cookie 有效期
 APP_NAME=DSH
@@ -71,7 +70,7 @@ ssh-copy-id root@<服务器地址>      # 一次性
 
 | 启动项 | 作用 |
 | :--- | :--- |
-| `com.obcc.dsh-phone-tunnel` | 反向隧道，断线自动重连，**经 Clash 出站** |
+| `com.obcc.dsh-phone-tunnel` | 反向隧道，断线自动重连 |
 | `com.obcc.dsh-desktop-forward` | 固定入口 → 自动发现桌面 host 当前端口 |
 | `com.obcc.dsh-cookie` | 每天 04:17 重新签发会话 cookie 并推到服务器 |
 
@@ -123,7 +122,8 @@ payload: {version:1, authority, issuedAt, expiresAt}
 ## 已知限制
 
 - **手机必须开代理**才能访问，否则流量到不了服务器（公网端口不监听）
-- 隧道经本机 Clash，**Clash 换节点/断开会导致手机失联**
+- 隧道**直连**服务器 22 端口（SSH 本身加密）。不要改成经 Clash：Clash 若选中
+  `.65` 自己的节点，服务器会自连自己，而该机 hairpin 不可用，隧道必挂
 - cookie 格式取自 DSH 内部实现，DSH 升级后若鉴权改动需要重新核对
 - `forward.plist` 里写的是 node 的**绝对路径**，升级 node 后要重跑 `./deploy/install-macos.sh`
 - 只有 **DSH 桌面 App 作为宿主**时才能实时流；另起 `dsh --profile web` 是第二个进程，
