@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 由 scripts/render-config.js 从 config.env 生成，不要手改。 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.obcc.dsh-tunnel-proxy</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{PROJECT_DIR}}/deploy/tunnel-proxy.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PROXY_PORT</key><string>{{TUNNEL_PROXY_PORT}}</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>/tmp/dsh-webview-tunnel-proxy.log</string>
+  <key>StandardErrorPath</key><string>/tmp/dsh-webview-tunnel-proxy.log</string>
+</dict>
+</plist>

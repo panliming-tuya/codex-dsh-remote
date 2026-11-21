@@ -42,6 +42,7 @@ function renderTemplates(config) {
     SERVER_USER: config.SERVER_USER,
     TUNNEL_PUBLIC_PORT: config.TUNNEL_PUBLIC_PORT,
     TUNNEL_REMOTE_PORT: config.TUNNEL_REMOTE_PORT,
+    TUNNEL_PROXY_PORT: config.TUNNEL_PROXY_PORT,
     DSH_LOCAL_PORT: config.DSH_LOCAL_PORT,
     PROJECT_DIR: ROOT,
     NODE_BIN: process.execPath,

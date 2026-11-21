@@ -90,10 +90,17 @@ DSH 的入口**不监听任何公网端口**，公网扫不到：
    所以用 `iptables -t nat -A OUTPUT -d <公网IP> --dport 28443 -j DNAT --to-destination 127.0.0.1:28443`
    把它导到回环。这台机器 **hairpin NAT 不可用**（实测自己连自己公网 IP 超时），
    只能走 OUTPUT 链。
-3. **隧道直连**：`ssh -R 127.0.0.1:8765:127.0.0.1:51682 root@<服务器>`，不走 Clash。
-   原因：Clash 的节点里就包含 `.65` 自己，一旦选中它，服务器会去连
-   `192.0.2.21:22`＝自己连自己，而该机 **hairpin 不可用**，隧道必挂。
-   SSH 本身加密，直连不引入明文问题。
+3. **隧道的出站也走 hysteria**：Mac 上常驻一个 sing-box，连服务器的 Hysteria2，
+   SSH 通过它的本地端口出站（`ProxyCommand=nc -X connect -x 127.0.0.1:7891 %h %p`）。
+   这样家宽到服务器只剩 UDP 的 hysteria 流量，与手机同构，不再有一条
+   「家宽 → 海外 VPS:22」的裸 SSH 长连接。
+
+   关键配套：服务器 `OUTPUT` 上要有 **22 和入口端口两条 DNAT**。
+   hysteria 服务端收到「连 192.0.2.21:22」时会去拨自己的公网 IP，
+   而该机 **hairpin 不可用**，不 DNAT 就会超时。
+
+   > 走过两个弯路：先试过经 Clash 出站，但 Clash 的节点里就包含服务器自身，
+   > 选中即自连；且实测它对该 CONNECT 直接关闭。后改为独立 sing-box，稳定。
 
 ### Host/Origin 栅栏
 

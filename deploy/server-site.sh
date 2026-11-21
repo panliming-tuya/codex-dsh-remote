@@ -16,6 +16,7 @@ set -euo pipefail
 
 DSH_PORT="${DSH_PORT:-28443}"
 TUNNEL_REMOTE_PORT="${TUNNEL_REMOTE_PORT:-8765}"
+SSH_PORT="${SSH_PORT:-22}"
 DSH_AUTHORITY="${DSH_AUTHORITY:-127.0.0.1:61784}"
 PREFIX="${PREFIX:-}"
 
@@ -94,16 +95,19 @@ systemctl reload nginx
 
 # 4) OUTPUT DNAT：让服务器自己访问公网 IP 时落到回环
 #    （这台机器 hairpin NAT 不可用，只能走 OUTPUT 链）
+# 两条 DNAT：
+#   ${DSH_PORT} —— Mac 的 SSH 反向隧道经 hysteria 进来后落到回环 nginx
+#   22         —— 同上，隧道自身的入口（避免 hairpin 不可用导致自连失败）
 cat > /etc/systemd/system/dsh-dnat.service <<UNIT
 [Unit]
-Description=DSH 入口 DNAT (${SERVER_IP}:${DSH_PORT} -> 127.0.0.1:${DSH_PORT})
+Description=DSH 入口 DNAT (${SERVER_IP}:${DSH_PORT}/${SSH_PORT} -> 回环)
 After=network.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStart=/bin/sh -c '/sbin/iptables -t nat -C OUTPUT -p tcp -d ${SERVER_IP} --dport ${DSH_PORT} -j DNAT --to-destination 127.0.0.1:${DSH_PORT} 2>/dev/null || /sbin/iptables -t nat -A OUTPUT -p tcp -d ${SERVER_IP} --dport ${DSH_PORT} -j DNAT --to-destination 127.0.0.1:${DSH_PORT}'
-ExecStop=/bin/sh -c '/sbin/iptables -t nat -D OUTPUT -p tcp -d ${SERVER_IP} --dport ${DSH_PORT} -j DNAT --to-destination 127.0.0.1:${DSH_PORT} 2>/dev/null || true'
+ExecStart=/bin/sh -c '/sbin/iptables -t nat -C OUTPUT -p tcp -d ${SERVER_IP} --dport ${DSH_PORT} -j DNAT --to-destination 127.0.0.1:${DSH_PORT} 2>/dev/null || /sbin/iptables -t nat -A OUTPUT -p tcp -d ${SERVER_IP} --dport ${DSH_PORT} -j DNAT --to-destination 127.0.0.1:${DSH_PORT}; /sbin/iptables -t nat -C OUTPUT -p tcp -d ${SERVER_IP} --dport ${SSH_PORT} -j DNAT --to-destination 127.0.0.1:${SSH_PORT} 2>/dev/null || /sbin/iptables -t nat -A OUTPUT -p tcp -d ${SERVER_IP} --dport ${SSH_PORT} -j DNAT --to-destination 127.0.0.1:${SSH_PORT}'
+ExecStop=/bin/sh -c '/sbin/iptables -t nat -D OUTPUT -p tcp -d ${SERVER_IP} --dport ${DSH_PORT} -j DNAT --to-destination 127.0.0.1:${DSH_PORT} 2>/dev/null || true; /sbin/iptables -t nat -D OUTPUT -p tcp -d ${SERVER_IP} --dport ${SSH_PORT} -j DNAT --to-destination 127.0.0.1:${SSH_PORT} 2>/dev/null || true'
 
 [Install]
 WantedBy=multi-user.target

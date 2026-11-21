@@ -11,7 +11,7 @@
   └─ Hysteria2 (UDP) ─> VPS
         └─ OUTPUT DNAT ─> 127.0.0.1:28443 (nginx 注入会话 cookie)
              └─ 127.0.0.1:8765
-                  └─ SSH 反向隧道（直连）─> Mac:51682
+                  └─ SSH 反向隧道（经本机 hysteria 出站）─> Mac:51682
                                                    │ 端口自动发现
                                                    ▼
                                       DSH 桌面 host（端口每次启动随机）
@@ -61,16 +61,24 @@ ssh root@<服务器地址> 'bash -s' < deploy/server-site.sh
 
 ### 3. Mac
 
+先配隧道自己的出站代理（凭据不入库，写到 `~/Library/Application Support/dsh-webview/`）：
+
 ```sh
 ssh-copy-id root@<服务器地址>      # 一次性
+
+HY2_SERVER=<服务器IP> HY2_PASSWORD=<hysteria 密码> \
+HY2_OBFS=<salamander 密码> HY2_SNI=<伪装域名> \
+./deploy/setup-tunnel-proxy.sh
+
 ./deploy/install-macos.sh
 ```
 
-装上三个 launchd 启动项：
+装上四个 launchd 启动项：
 
 | 启动项 | 作用 |
 | :--- | :--- |
-| `com.obcc.dsh-phone-tunnel` | 反向隧道，断线自动重连 |
+| `com.obcc.dsh-tunnel-proxy` | 本机 sing-box → 服务器 Hysteria2，给隧道提供出站 |
+| `com.obcc.dsh-phone-tunnel` | 反向隧道，断线自动重连 + 指数退避 |
 | `com.obcc.dsh-desktop-forward` | 固定入口 → 自动发现桌面 host 当前端口 |
 | `com.obcc.dsh-cookie` | 每天 04:17 重新签发会话 cookie 并推到服务器 |
 
@@ -122,8 +130,9 @@ payload: {version:1, authority, issuedAt, expiresAt}
 ## 已知限制
 
 - **手机必须开代理**才能访问，否则流量到不了服务器（公网端口不监听）
-- 隧道**直连**服务器 22 端口（SSH 本身加密）。不要改成经 Clash：Clash 若选中
-  `.65` 自己的节点，服务器会自连自己，而该机 hairpin 不可用，隧道必挂
+- 隧道经**本机 sing-box → 服务器 Hysteria2** 出站，墙侧只看到与手机同类的 UDP 流量。
+  服务器需要 `OUTPUT` 上对 22 与入口端口各一条 DNAT，否则 hysteria 自连自己会失败
+  （该机 hairpin 不可用）
 - cookie 格式取自 DSH 内部实现，DSH 升级后若鉴权改动需要重新核对
 - `forward.plist` 里写的是 node 的**绝对路径**，升级 node 后要重跑 `./deploy/install-macos.sh`
 - 只有 **DSH 桌面 App 作为宿主**时才能实时流；另起 `dsh --profile web` 是第二个进程，

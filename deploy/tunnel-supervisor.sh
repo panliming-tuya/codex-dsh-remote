@@ -11,6 +11,7 @@ SERVER_USER="${SERVER_USER:?}"
 SERVER_HOST="${SERVER_HOST:?}"
 TUNNEL_REMOTE_PORT="${TUNNEL_REMOTE_PORT:?}"
 DSH_LOCAL_PORT="${DSH_LOCAL_PORT:?}"
+TUNNEL_PROXY_PORT="${TUNNEL_PROXY_PORT:-7891}"
 LOG="${TUNNEL_LOG:-/tmp/dsh-webview-tunnel.log}"
 
 BASE_DELAY=15
@@ -35,6 +36,7 @@ while true; do
     log "tunnel connecting (attempt $((failures + 1)), backoff ${delay}s)"
 
     ssh -N \
+        -o "ProxyCommand=nc -X connect -x 127.0.0.1:${TUNNEL_PROXY_PORT} %h %p" \
         -o BatchMode=yes \
         -o ExitOnForwardFailure=yes \
         -o ServerAliveInterval=30 \

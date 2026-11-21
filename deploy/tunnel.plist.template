@@ -16,6 +16,7 @@
     <key>SERVER_HOST</key><string>{{SERVER_HOST}}</string>
     <key>TUNNEL_REMOTE_PORT</key><string>{{TUNNEL_REMOTE_PORT}}</string>
     <key>DSH_LOCAL_PORT</key><string>{{DSH_LOCAL_PORT}}</string>
+    <key>TUNNEL_PROXY_PORT</key><string>{{TUNNEL_PROXY_PORT}}</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>

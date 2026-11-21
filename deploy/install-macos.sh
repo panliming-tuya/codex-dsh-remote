@@ -8,13 +8,21 @@ AGENTS="$HOME/Library/LaunchAgents"
 
 node "$ROOT/scripts/render-config.js" >/dev/null
 
+# 隧道出站代理需要先配好 Hysteria2 凭据（不入库）
+PROXY_CFG="$HOME/Library/Application Support/dsh-webview/tunnel-proxy.json"
+if [ ! -f "$PROXY_CFG" ]; then
+  echo "缺少 $PROXY_CFG" >&2
+  echo "先执行：HY2_SERVER=... HY2_PASSWORD=... HY2_OBFS=... HY2_SNI=... ./deploy/setup-tunnel-proxy.sh" >&2
+  exit 1
+fi
+
 if ! ssh -o BatchMode=yes -o ConnectTimeout=8 \
       "$(grep '^SERVER_USER=' "$ROOT/config.env" | cut -d= -f2)@$(grep '^SERVER_HOST=' "$ROOT/config.env" | cut -d= -f2)" true 2>/dev/null; then
   echo "无法免密 SSH 到服务器。先执行：ssh-copy-id <user>@<host>" >&2
   exit 1
 fi
 
-for name in tunnel forward cookie; do
+for name in tunnel-proxy tunnel forward cookie; do
   label="com.obcc.dsh-${name}"
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
   cp "$ROOT/deploy/$name.plist" "$AGENTS/$label.plist"
