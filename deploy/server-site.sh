@@ -18,6 +18,7 @@ DSH_PORT="${DSH_PORT:-28443}"
 TUNNEL_REMOTE_PORT="${TUNNEL_REMOTE_PORT:-8765}"
 SSH_PORT="${SSH_PORT:-22}"
 TERM_REMOTE_PORT="${TERM_REMOTE_PORT:-8766}"
+CODEX_WEB_REMOTE_PORT="${CODEX_WEB_REMOTE_PORT:-8767}"
 DSH_AUTHORITY="${DSH_AUTHORITY:-127.0.0.1:61784}"
 PREFIX="${PREFIX:-}"
 
@@ -63,6 +64,21 @@ server {
     server_name _;
 
     client_max_body_size 50m;
+
+    # Codex Web UI（SSE + JSON-RPC 桥）
+    location /codex/ {
+        auth_basic           "Codex";
+        auth_basic_user_file ${PREFIX}/etc/nginx/dsh-term.htpasswd;
+
+        proxy_pass http://127.0.0.1:${CODEX_WEB_REMOTE_PORT}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$http_host;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_cache off;
+        chunked_transfer_encoding on;
+        proxy_read_timeout 3600s;
+    }
 
     # 手机端终端（ttyd + codex resume），独立 basic auth
     location /term/ {

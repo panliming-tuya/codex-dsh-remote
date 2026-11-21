@@ -116,7 +116,14 @@ payload: {version:1, authority, issuedAt, expiresAt}
 - nginx 对该 location 注入 `Cookie` 头
 - `com.obcc.dsh-cookie` 每天重签一次
 
-## 手机终端（可选）
+## 手机端 Codex Web UI（进行中）
+
+在手机上以聊天界面使用 Mac 上的 Codex。**当前进度、未完成项、协议速查与调试命令全部在
+[`docs/HANDOFF-codex-web.md`](docs/HANDOFF-codex-web.md)**，接手前先读它。
+
+访问入口：`http://<服务器IP>:28443/codex/`（basic auth，与 `/term/` 同一份口令）
+
+## 手机终端（已否决，保留代码）
 
 除了 DSH 的 WebView，还挂了一个网页终端，用来在手机上 `codex resume`：
 

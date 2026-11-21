@@ -19,6 +19,8 @@
     <key>TUNNEL_PROXY_PORT</key><string>{{TUNNEL_PROXY_PORT}}</string>
     <key>TERM_LOCAL_PORT</key><string>{{TERM_LOCAL_PORT}}</string>
     <key>TERM_REMOTE_PORT</key><string>{{TERM_REMOTE_PORT}}</string>
+    <key>CODEX_WEB_LOCAL_PORT</key><string>{{CODEX_WEB_LOCAL_PORT}}</string>
+    <key>CODEX_WEB_REMOTE_PORT</key><string>{{CODEX_WEB_REMOTE_PORT}}</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>

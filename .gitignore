@@ -13,7 +13,14 @@ deploy/cookie.plist
 deploy/tunnel-proxy.plist
 deploy/schedule.plist
 deploy/term.plist
+deploy/codex-web.plist
 app/res/values/config.xml
 app/res/xml/network_security_config.xml
 
 .DS_Store
+codex-term.apk
+codex-term.apk.idsig
+app-term/build/
+.term-credentials
+app-term/res/values/config.xml
+app-term/res/xml/network_security_config.xml

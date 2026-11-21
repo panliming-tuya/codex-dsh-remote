@@ -45,6 +45,8 @@ function renderTemplates(config) {
     TUNNEL_PROXY_PORT: config.TUNNEL_PROXY_PORT,
     TERM_LOCAL_PORT: config.TERM_LOCAL_PORT,
     TERM_REMOTE_PORT: config.TERM_REMOTE_PORT,
+    CODEX_WEB_LOCAL_PORT: config.CODEX_WEB_LOCAL_PORT,
+    CODEX_WEB_REMOTE_PORT: config.CODEX_WEB_REMOTE_PORT,
     HOME_DIR: process.env.HOME,
     TUNNEL_QUIET_START: config.TUNNEL_QUIET_START,
     TUNNEL_QUIET_END: config.TUNNEL_QUIET_END,
@@ -67,6 +69,23 @@ function renderTemplates(config) {
     rendered.push(path.relative(ROOT, target));
   }
   return rendered;
+}
+
+function readTermCredentials(projectRoot) {
+  const file = path.join(projectRoot, '.term-credentials');
+  const out = { user: 'dsh', pass: '' };
+  if (!fs.existsSync(file)) return out;
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const t = line.trim();
+    if (!t || t.startsWith('#')) continue;
+    const at = t.indexOf('=');
+    if (at < 0) continue;
+    const k = t.slice(0, at).trim();
+    const v = t.slice(at + 1).trim();
+    if (k === 'user') out.user = v;
+    if (k === 'pass') out.pass = v;
+  }
+  return out;
 }
 
 function main() {
@@ -103,6 +122,35 @@ function main() {
 </network-security-config>
 `;
   fs.writeFileSync(path.join(ROOT, 'app/res/xml/network_security_config.xml'), security);
+
+  // 终端 App（app-term）：复用同一个 host 与端口，路径 /term/
+  const termUrl = new URL('/codex/', config.DSH_PUBLIC_URL).toString();
+  const term = readTermCredentials(ROOT);
+  const termStrings = `<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 scripts/render-config.js 生成，不要手改。 -->
+<resources>
+    <string name="app_name">Codex</string>
+    <string name="term_home">${escapeXml(termUrl)}</string>
+    <string name="term_user">${escapeXml(term.user)}</string>
+    <string name="term_pass">${escapeXml(term.pass)}</string>
+</resources>
+`;
+  const termResDir = path.join(ROOT, 'app-term/res/values');
+  fs.mkdirSync(termResDir, { recursive: true });
+  fs.writeFileSync(path.join(termResDir, 'config.xml'), termStrings);
+
+  const termSecurity = `<?xml version="1.0" encoding="utf-8"?>
+<!-- 由 scripts/render-config.js 生成：仅对终端主机放行明文。 -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="${url.protocol === 'http:' ? 'true' : 'false'}">
+        <domain includeSubdomains="false">${escapeXml(host)}</domain>
+    </domain-config>
+    <base-config cleartextTrafficPermitted="false" />
+</network-security-config>
+`;
+  const termXmlDir = path.join(ROOT, 'app-term/res/xml');
+  fs.mkdirSync(termXmlDir, { recursive: true });
+  fs.writeFileSync(path.join(termXmlDir, 'network_security_config.xml'), termSecurity);
 
   const rendered = renderTemplates(config);
   console.log(`已生成 app/res/values/config.xml、app/res/xml/network_security_config.xml`);
