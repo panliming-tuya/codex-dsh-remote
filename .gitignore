@@ -11,6 +11,7 @@ deploy/tunnel.plist
 deploy/forward.plist
 deploy/cookie.plist
 deploy/tunnel-proxy.plist
+deploy/schedule.plist
 app/res/values/config.xml
 app/res/xml/network_security_config.xml
 

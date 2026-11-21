@@ -73,7 +73,7 @@ HY2_OBFS=<salamander 密码> HY2_SNI=<伪装域名> \
 ./deploy/install-macos.sh
 ```
 
-装上四个 launchd 启动项：
+装上五个 launchd 启动项：
 
 | 启动项 | 作用 |
 | :--- | :--- |
@@ -81,6 +81,7 @@ HY2_OBFS=<salamander 密码> HY2_SNI=<伪装域名> \
 | `com.obcc.dsh-phone-tunnel` | 反向隧道，断线自动重连 + 指数退避 |
 | `com.obcc.dsh-desktop-forward` | 固定入口 → 自动发现桌面 host 当前端口 |
 | `com.obcc.dsh-cookie` | 每天 04:17 重新签发会话 cookie 并推到服务器 |
+| `com.obcc.dsh-schedule` | 每 5 分钟核对静默时段，按需启停隧道与其出站 |
 
 日志在 `/tmp/dsh-webview-{tunnel,forward,cookie}.log`。
 卸载用 `./deploy/uninstall-macos.sh`。
@@ -113,6 +114,20 @@ payload: {version:1, authority, issuedAt, expiresAt}
 - `deploy/mint-cookie.sh` 签发 → 推到服务器 `/etc/nginx/snippets/dsh-cookie.conf`
 - nginx 对该 location 注入 `Cookie` 头
 - `com.obcc.dsh-cookie` 每天重签一次
+
+## 静默时段
+
+Mac 出站的长连接不需要 24 小时挂着。默认 **23:00 关、08:00 开**：
+
+```sh
+./deploy/tunnel-schedule.sh --check        # 只打印判定
+NOW_OVERRIDE=23:30 ./deploy/tunnel-schedule.sh --check   # 按指定时刻试算
+./deploy/tunnel-schedule.sh                # 立即按当前时间执行一次
+```
+
+`com.obcc.dsh-schedule` 每 5 分钟跑一次，兼顾睡眠/唤醒后补跑；只在状态变化时写日志
+（`/tmp/dsh-webview-schedule.log`）。改时段只需要动 `config.env` 后重跑
+`./deploy/install-macos.sh`。
 
 ## 目录
 

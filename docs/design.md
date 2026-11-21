@@ -155,6 +155,16 @@ token 存起来复用"。
 
 代价：格式依赖 DSH 内部实现，升级后需重新核对。
 
+## 7.2 静默时段
+
+出站长连接不需要全天候。`tunnel-schedule.sh` 按 `TUNNEL_QUIET_START/END`
+判定当前该 up 还是 down，再对两个 LaunchAgent 做 bootstrap/bootout。
+
+为什么不用 launchd 的 `StartCalendarInterval` 定点启停：Mac 会睡眠，
+定点任务在睡眠中不执行，醒来后也不保证补跑；而 `StartInterval=300` 的
+轮询在唤醒后会立即补一次，状态最终一致。脚本自己记录 `schedule.state`，
+只在状态翻转时写日志，平时无噪音。
+
 ## 8. LiveShare 与这套方案的关系
 
 DSH 自带一个可选的 LiveShare 能力（`dsh-experimental-liveshare`），用于**把会话分享给
