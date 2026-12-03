@@ -1,0 +1,32 @@
+# 构建产物
+dsh-webview.apk
+dsh-webview.apk.idsig
+app/build/
+
+# 签名密钥：本地生成，不入库
+keystore.jks
+
+# 由 render-config.js 生成，只有 .template 入库
+deploy/tunnel.plist
+deploy/forward.plist
+deploy/cookie.plist
+deploy/tunnel-proxy.plist
+deploy/schedule.plist
+deploy/term.plist
+deploy/codex-web.plist
+app/res/values/config.xml
+app/res/xml/network_security_config.xml
+
+.DS_Store
+codex-term.apk
+codex-term.apk.idsig
+app-term/build/
+.term-credentials
+app-term/res/values/config.xml
+app-term/res/xml/network_security_config.xml
+
+# Codex Web 运行依赖
+deploy/codex-web/node_modules/
+
+# 本机服务器、地址与部署参数
+/config.local.env

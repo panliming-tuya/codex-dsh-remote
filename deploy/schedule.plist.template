@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 由 scripts/render-config.js 从 config.env 生成，不要手改。 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.obcc.dsh-schedule</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{PROJECT_DIR}}/deploy/tunnel-schedule.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>TUNNEL_QUIET_START</key><string>{{TUNNEL_QUIET_START}}</string>
+    <key>TUNNEL_QUIET_END</key><string>{{TUNNEL_QUIET_END}}</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict>
+      <key>Hour</key><integer>{{TUNNEL_QUIET_START_HOUR}}</integer>
+      <key>Minute</key><integer>{{TUNNEL_QUIET_START_MINUTE}}</integer>
+    </dict>
+    <dict>
+      <key>Hour</key><integer>{{TUNNEL_QUIET_END_HOUR}}</integer>
+      <key>Minute</key><integer>{{TUNNEL_QUIET_END_MINUTE}}</integer>
+    </dict>
+  </array>
+  <key>StandardOutPath</key><string>/tmp/dsh-webview-schedule.log</string>
+  <key>StandardErrorPath</key><string>/tmp/dsh-webview-schedule.log</string>
+</dict>
+</plist>

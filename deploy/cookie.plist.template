@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 由 scripts/render-config.js 从 config.env 生成，不要手改。 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.obcc.dsh-cookie</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{PROJECT_DIR}}/deploy/mint-cookie.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>DSH_AUTHORITY</key><string>{{DSH_AUTHORITY}}</string>
+    <key>DSH_COOKIE_DAYS</key><string>{{DSH_COOKIE_DAYS}}</string>
+    <key>SERVER_SSH_PORT</key><string>{{SERVER_SSH_PORT}}</string>
+    <key>DSH_SERVER</key><string>{{SERVER_USER}}@{{SERVER_HOST}}</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key><integer>4</integer>
+    <key>Minute</key><integer>17</integer>
+  </dict>
+  <key>StandardOutPath</key><string>/tmp/dsh-webview-cookie.log</string>
+  <key>StandardErrorPath</key><string>/tmp/dsh-webview-cookie.log</string>
+</dict>
+</plist>

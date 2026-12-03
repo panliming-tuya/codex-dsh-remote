@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 由 scripts/render-config.js 从 config.env 生成，不要手改。 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.obcc.dsh-phone-tunnel</string>
+  <!-- 具体重连与退避逻辑在 tunnel-supervisor.sh 里；launchd 只负责保活兜底。 -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{PROJECT_DIR}}/deploy/tunnel-supervisor.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>SERVER_USER</key><string>{{SERVER_USER}}</string>
+    <key>SERVER_SSH_PORT</key><string>{{SERVER_SSH_PORT}}</string>
+    <key>SERVER_HOST</key><string>{{SERVER_HOST}}</string>
+    <key>TUNNEL_REMOTE_PORT</key><string>{{TUNNEL_REMOTE_PORT}}</string>
+    <key>DSH_LOCAL_PORT</key><string>{{DSH_LOCAL_PORT}}</string>
+    <key>TUNNEL_PROXY_PORT</key><string>{{TUNNEL_PROXY_PORT}}</string>
+    <key>TERM_LOCAL_PORT</key><string>{{TERM_LOCAL_PORT}}</string>
+    <key>TERM_REMOTE_PORT</key><string>{{TERM_REMOTE_PORT}}</string>
+    <key>CODEX_WEB_LOCAL_PORT</key><string>{{CODEX_WEB_LOCAL_PORT}}</string>
+    <key>CODEX_WEB_REMOTE_PORT</key><string>{{CODEX_WEB_REMOTE_PORT}}</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>15</integer>
+  <key>StandardOutPath</key><string>/tmp/dsh-webview-tunnel.log</string>
+  <key>StandardErrorPath</key><string>/tmp/dsh-webview-tunnel.log</string>
+</dict>
+</plist>

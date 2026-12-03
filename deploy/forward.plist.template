@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 由 scripts/render-config.js 从 config.env 生成，不要手改。 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.obcc.dsh-desktop-forward</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{NODE_BIN}}</string>
+    <string>{{PROJECT_DIR}}/deploy/desktop-forward.js</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>FORWARD_PORT</key><string>{{DSH_LOCAL_PORT}}</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>/tmp/dsh-webview-forward.log</string>
+  <key>StandardErrorPath</key><string>/tmp/dsh-webview-forward.log</string>
+</dict>
+</plist>
