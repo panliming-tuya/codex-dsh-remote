@@ -1,6 +1,18 @@
-# Codex & DSH Remote 部署手册
+# Codex & DSH Remote · AI 部署手册
 
 链路由三部分组成。VPS 提供 Hysteria2 节点和只监听回环的 nginx 入口。Mac 使用 sing-box 连接同一节点，建立 SSH 反向转发。手机连上该节点后，打开 Codex 或 DSH 入口。
+
+## 0. 预检与执行顺序
+
+先从用户请求、本机配置和已有服务确定目标与范围。明确需要 Codex、DSH 或两个入口，是新建部署、迁移还是排障。示例地址与 TLS 名称仅用于说明，执行前解析实际值。若无法确定目标主机或当前账号无权限，先报告缺项，再执行独立可验证的步骤。
+
+| 位置 | 只读预检 | 下一步 |
+| --- | --- | --- |
+| Mac | 检查本机是否已有 `config.local.env`、Node.js、npm、sing-box 和所需桌面 App。用 `launchctl` 查现有服务，迁移时记录当前入口 | 复用有效的用户配置，从具体变动的阶段开始 |
+| Linux VPS | 用目标 SSH 账号验证公钥登录，查 nginx、Hysteria2、监听端口与当前 DNAT | 空白机先走第 1 步，已有节点从第 2 步开始 |
+| Android | 用 `adb devices -l` 核对目标手机，检查它实际使用的节点 | 在网页入口和 Mac 服务健康后构建并装相应 APK |
+
+所有针对仓库的命令在 Mac 的仓库根目录运行。SSH 命令内的操作发生在 VPS。使用 Gist 前从 `gh` 获取脚本，核对版本、语法和预期副作用。Gist ID、订阅链接、令牌、证书私钥和真实口令仅在授权的机器间转移，不写入仓库或验收报告。
 
 ## 1. 空白 VPS 安装 Hysteria2
 
@@ -50,6 +62,16 @@ TUNNEL_QUIET_END=08:00
 
 `SERVER_HOST` 使用域名时，额外设置 `SERVER_IP` 为 VPS 公网 IPv4。手机入口的 URL 应指向同一台 VPS 的公网 IPv4 和 `TUNNEL_PUBLIC_PORT`，这样服务器内的 OUTPUT DNAT 能把连接送到 nginx 回环监听。默认路径是 `/codex/`。
 
+| 覆盖项 | 作用 |
+| --- | --- |
+| `DSH_PUBLIC_URL`、`TUNNEL_PUBLIC_PORT`、`CODEX_WEB_PATH` | 手机入口、nginx 的回环端口和 Codex 路径。若 SSH 用域名而手机按公网 IPv4 进站，显式覆盖 `DSH_PUBLIC_URL`。 |
+| `CODEX_WEB_CWD`、`CODEX_WEB_SOCKET` | Mac 本地默认工作目录和共享 daemon socket。 |
+| `CODEX_WEB_LOCAL_PORT`、`CODEX_WEB_REMOTE_PORT` | Mac 上的 Codex Web 端口和 VPS 回环上的反向转发端口。 |
+| `HY2_SERVER`、`HY2_PORT`、`HY2_PORTS`、`HY2_SNI`、`TUNNEL_PROXY_PORT` | Mac 的 Hysteria2 出站节点、跳跃端口、TLS 名称和本地代理端口。`HY2_SERVER` 留空时沿用 `SERVER_HOST`。 |
+| `TUNNEL_QUIET_START`、`TUNNEL_QUIET_END` | Mac 的远程隧道关闭与恢复时间。示例为零点关闭，08:00 恢复，按 macOS 本地时间执行。 |
+
+`config.env` 提供公共默认值。`config.local.env` 使用逐行 `KEY=value`，路径使用绝对路径，值不做 Shell 展开。
+
 ```bash
 server="$(node scripts/render-config.js --get SERVER_HOST)"
 port="$(node scripts/render-config.js --get SERVER_SSH_PORT)"
@@ -91,7 +113,19 @@ Mac 准备 Node.js、npm 和支持端口跳跃的 sing-box。启动脚本默认�
 )
 ```
 
-按 [README 的 Android 构建步骤](../README.md#部署与更新) 安装 Codex。手机代理选择这台 VPS 的 Hysteria2 节点，并把 Codex & DSH Remote 的访问流量路由到该节点。使用 DSH 入口时还需启动 Mac 上的 DeepSeek Harness。
+### Android 构建与安装
+
+在 Mac 上确认 Android SDK、JDK 17 和目标设备。按范围构建 Codex、DSH 或两者。下方示例的 `ANDROID_SERIAL` 需设为 `adb devices -l` 查到的目标序列号。
+
+```bash
+# Codex 入口
+./app-term/build.sh && adb -s "$ANDROID_SERIAL" install -r codex-term.apk
+# DSH 入口
+./app/build.sh && adb -s "$ANDROID_SERIAL" install -r dsh-webview.apk
+```
+
+手机代理选择这台 VPS 的 Hysteria2 节点，将应用访问流量路由到该节点。使用 DSH 入口时，在 Mac 上启动 DeepSeek Harness。只有网页前端改动时刷新页面即可。手机入口、凭据或原生界面有变动时按需重新构建并安装。
+
 
 备用 VPS 使用相同的服务器准备步骤。Mac 上另准备支持备用节点的 sing-box 配置文件，再通过 `BACKUP_HOST` 和必要的 `CFG`、`BACKUP_PROXY_PORT` 参数启动 `deploy/backup-tunnel.sh`。代理配置的监听端口要与 `BACKUP_PROXY_PORT` 一致。
 
@@ -106,3 +140,8 @@ Mac 准备 Node.js、npm 和支持端口跳跃的 sing-box。启动脚本默认�
 | 手机端到端 | 打开 Codex，确认列表可加载，再进入 Mac 网页发起的测试会话确认能收到实时输出 |
 
 网页完全打不开时，先核对手机节点、静默时段和 DNAT。nginx 返回 502 时，先检查服务器上的 Codex 反向转发端口和 Mac 本地健康检查。网页已打开但列表失败时，检查共享 daemon 的会话查询。各项变更的生效范围见 [Codex 运维说明](HANDOFF-codex-web.md#配置变更如何生效)。
+
+
+### 验收报告
+
+逐项记录 Mac 服务、VPS 回环入口、SSH 隧道、Android 安装和手机端到端验证。每项给出执行位置、实际观察结果及通过或阻塞状态。不可用的设备、账号或连接保留为未验证，并说明具体原因。清理此次生成的临时目录，保留用户实际要用的安装包。
