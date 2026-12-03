@@ -1,4 +1,4 @@
-# Mac Session Bridge
+# Codex & DSH Remote
 
 这个项目有两个 Android 入口。**Codex** 用来从手机接续 Mac 网页发起的任务，支持实时输出、审批、停止和继续对话。**DSH** 用来访问 Mac 上已有的 DeepSeek Harness 桌面会话。两个入口共用服务器和 SSH 隧道。
 

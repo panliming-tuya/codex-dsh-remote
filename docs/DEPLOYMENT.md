@@ -1,4 +1,4 @@
-# Mac Session Bridge 部署手册
+# Codex & DSH Remote 部署手册
 
 链路由三部分组成。VPS 提供 Hysteria2 节点和只监听回环的 nginx 入口。Mac 使用 sing-box 连接同一节点，建立 SSH 反向转发。手机连上该节点后，打开 Codex 或 DSH 入口。
 
@@ -91,7 +91,7 @@ Mac 准备 Node.js、npm 和支持端口跳跃的 sing-box。启动脚本默认�
 )
 ```
 
-按 [README 的 Android 构建步骤](../README.md#部署与更新) 安装 Codex。手机代理选择这台 VPS 的 Hysteria2 节点，并把 Mac Session Bridge 的访问流量路由到该节点。使用 DSH 入口时还需启动 Mac 上的 DeepSeek Harness。
+按 [README 的 Android 构建步骤](../README.md#部署与更新) 安装 Codex。手机代理选择这台 VPS 的 Hysteria2 节点，并把 Codex & DSH Remote 的访问流量路由到该节点。使用 DSH 入口时还需启动 Mac 上的 DeepSeek Harness。
 
 备用 VPS 使用相同的服务器准备步骤。Mac 上另准备支持备用节点的 sing-box 配置文件，再通过 `BACKUP_HOST` 和必要的 `CFG`、`BACKUP_PROXY_PORT` 参数启动 `deploy/backup-tunnel.sh`。代理配置的监听端口要与 `BACKUP_PROXY_PORT` 一致。
 
