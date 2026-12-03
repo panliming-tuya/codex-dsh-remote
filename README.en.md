@@ -23,7 +23,7 @@ Open this repository in a coding assistant on your Mac and give it the prompt be
 
 > Read [AGENTS.md](AGENTS.md) at the repository root, then deploy using the [AI deployment runbook (Chinese)](docs/DEPLOYMENT.md). Inspect the Mac, VPS, and Android first, and reuse working components. Verify each part of the setup and report what passed or is blocked.
 
-Keep machine-specific configuration and credentials on your own devices. Access to the maintainer's Hysteria2 Gist requires an authorized `gh` account.
+For a fresh VPS, see the [Hysteria2 deployment script](https://gist.github.com/panliming-tuya/70e6f35c9db83863f1ed35923d912aa4). Keep machine-specific configuration and credentials on your own devices.
 
 ## Using the apps
 
