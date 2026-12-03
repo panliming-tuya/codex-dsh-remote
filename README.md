@@ -29,6 +29,8 @@ Mac 在家用网络里也能主动连接 VPS，由 SSH 反向转发把手机请�
 
 > 先读根目录的 [AGENTS.md](AGENTS.md)，再按 [AI 部署手册](docs/DEPLOYMENT.md) 帮我部署。先检查 Mac、VPS 和 Android 的现状，复用已经可用的组件。部署后按手册逐段验收，说明成功项和阻塞项。
 
+同一台 VPS 可承载多个独立 Mac 实例，Android 可以保存并切换连接。[多实例部署](docs/MULTI-INSTANCE.md)
+
 从空白 VPS 安装时，可直接打开 [Hysteria2 部署脚本](https://gist.github.com/panliming-tuya/70e6f35c9db83863f1ed35923d912aa4)。配置和凭据保留在自己的设备上。
 
 ## 部署好之后怎么用

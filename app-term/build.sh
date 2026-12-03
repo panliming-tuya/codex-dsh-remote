@@ -42,7 +42,7 @@ mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/dex"
   "$OUT/res"/*.flat
 
 # 3. compile java against the platform
-find "$APP/java" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
+find "$APP/java" "$ROOT/android-shared/java" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 "$JAVA_HOME_BIN/javac" -Xlint:-options -source 8 -target 8 -bootclasspath "$PLATFORM" \
   -classpath "$PLATFORM" -d "$OUT/classes" @"$OUT/sources.txt"
 

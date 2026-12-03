@@ -18,13 +18,16 @@ if [ ! -f "$PROXY_CFG" ]; then
 fi
 
 get_setting() { node "$ROOT/scripts/render-config.js" --get "$1"; }
-if ! ssh -p "$(get_setting SERVER_SSH_PORT)" -o BatchMode=yes -o ConnectTimeout=8 \
+instance="$(get_setting INSTANCE_ID)"
+if [ -z "$instance" ] && ! ssh -p "$(get_setting SERVER_SSH_PORT)" -o BatchMode=yes -o ConnectTimeout=8 \
       "$(get_setting SERVER_USER)@$(get_setting SERVER_HOST)" true 2>/dev/null; then
   echo "无法免密 SSH 到配置的服务器，请检查地址、SSH 端口和公钥" >&2
   exit 1
 fi
 
-for name in tunnel-proxy tunnel forward cookie schedule term codex-web; do
+jobs=(tunnel-proxy tunnel forward cookie schedule codex-web)
+if [ -z "$instance" ]; then jobs+=(term); fi
+for name in "${jobs[@]}"; do
   plist="$name.plist"
   label=$(/usr/libexec/PlistBuddy -c 'Print :Label' "$ROOT/deploy/$plist")
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true

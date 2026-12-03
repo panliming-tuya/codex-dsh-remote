@@ -35,6 +35,18 @@ print(f"{name}=v1.{body}.{sig}")
 PY
 )
 
+if [ -n "${INSTANCE_ID:-}" ]; then
+    for attempt in 1 2 3 4 5; do
+        if printf '%s\n' "$COOKIE" | ssh -T -p "${SERVER_SSH_PORT:-22}" \
+            -o "ProxyCommand=nc -X connect -x 127.0.0.1:${TUNNEL_PROXY_PORT:-7891} %h %p" \
+            -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=7 "$SERVER"; then
+            exit 0
+        fi
+        if [ "$attempt" -lt 5 ]; then sleep 2; fi
+    done
+    exit 1
+fi
+
 printf 'proxy_set_header Cookie "%s";\n' "$COOKIE" > "$TMP/snippet.conf"
 scp -P "${SERVER_SSH_PORT:-22}" -q -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$TMP/snippet.conf" "$SERVER:$SNIPPET"
 ssh -p "${SERVER_SSH_PORT:-22}" -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$SERVER" \

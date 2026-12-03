@@ -2,4 +2,5 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:id="@+id/action_refresh" android:title="重新连接"
         android:icon="@drawable/ic_reconnect" android:showAsAction="always" />
+    <item android:id="@+id/action_connections" android:title="切换 Mac" android:showAsAction="never" />
 </menu>

@@ -11,16 +11,18 @@
   </array>
   <key>EnvironmentVariables</key>
   <dict>
+    <key>INSTANCE_ID</key><string>{{INSTANCE_ID}}</string>
     <key>DSH_AUTHORITY</key><string>{{DSH_AUTHORITY}}</string>
     <key>DSH_COOKIE_DAYS</key><string>{{DSH_COOKIE_DAYS}}</string>
     <key>SERVER_SSH_PORT</key><string>{{SERVER_SSH_PORT}}</string>
+    <key>TUNNEL_PROXY_PORT</key><string>{{TUNNEL_PROXY_PORT}}</string>
     <key>DSH_SERVER</key><string>{{SERVER_USER}}@{{SERVER_HOST}}</string>
   </dict>
   <key>RunAtLoad</key><true/>
   <key>StartCalendarInterval</key>
   <dict>
-    <key>Hour</key><integer>4</integer>
-    <key>Minute</key><integer>17</integer>
+    <key>Hour</key><integer>{{DSH_COOKIE_REFRESH_HOUR}}</integer>
+    <key>Minute</key><integer>{{DSH_COOKIE_REFRESH_MINUTE}}</integer>
   </dict>
   <key>StandardOutPath</key><string>/tmp/dsh-webview-cookie.log</string>
   <key>StandardErrorPath</key><string>/tmp/dsh-webview-cookie.log</string>

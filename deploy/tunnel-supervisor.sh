@@ -41,8 +41,16 @@ if [ "${TUNNEL_KEEP_AWAKE:-1}" = "1" ]; then
     /usr/bin/caffeinate -i -w "$$" &
 fi
 
+forwarding=(
+    -R "127.0.0.1:${TUNNEL_REMOTE_PORT}:127.0.0.1:${DSH_LOCAL_PORT}"
+    -R "127.0.0.1:${CODEX_WEB_REMOTE_PORT}:127.0.0.1:${CODEX_WEB_LOCAL_PORT}"
+)
+if [ -z "${INSTANCE_ID:-}" ]; then
+    forwarding+=(-R "127.0.0.1:${TERM_REMOTE_PORT}:127.0.0.1:${TERM_LOCAL_PORT}")
+fi
+
 while true; do
-    reap_zombie
+    if [ -z "${INSTANCE_ID:-}" ]; then reap_zombie; fi
 
     started=$(date +%s)
     log "tunnel connecting (attempt $((failures + 1)), backoff ${delay}s)"
@@ -55,9 +63,7 @@ while true; do
         -o ServerAliveCountMax=3 \
         -o ConnectTimeout=10 \
         -o StrictHostKeyChecking=accept-new \
-        -R "127.0.0.1:${TUNNEL_REMOTE_PORT}:127.0.0.1:${DSH_LOCAL_PORT}" \
-        -R "127.0.0.1:${TERM_REMOTE_PORT}:127.0.0.1:${TERM_LOCAL_PORT}" \
-        -R "127.0.0.1:${CODEX_WEB_REMOTE_PORT}:127.0.0.1:${CODEX_WEB_LOCAL_PORT}" \
+        "${forwarding[@]}" \
         "${SERVER_USER}@${SERVER_HOST}" >>"$LOG" 2>&1
 
     rc=$?

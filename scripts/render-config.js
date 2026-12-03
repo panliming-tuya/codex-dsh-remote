@@ -39,6 +39,12 @@ function renderTemplates(config) {
     replacements[key + '_HOUR'] = Number(match[1]);
     replacements[key + '_MINUTE'] = Number(match[2]);
   }
+  // Named cookie uploads use the tunnel proxy, so refresh shortly after it wakes.
+  const cookieMinute = config.INSTANCE_ID
+    ? (replacements.TUNNEL_QUIET_END_HOUR * 60 + replacements.TUNNEL_QUIET_END_MINUTE + 1) % 1440
+    : 4 * 60 + 17;
+  replacements.DSH_COOKIE_REFRESH_HOUR = Math.floor(cookieMinute / 60);
+  replacements.DSH_COOKIE_REFRESH_MINUTE = cookieMinute % 60;
   const rendered = [];
   for (const name of fs.readdirSync(dir)) {
     if (!name.endsWith('.template')) continue;
@@ -72,8 +78,9 @@ function readTermCredentials(projectRoot) {
 }
 
 function main() {
-  const config = loadConfig();
   const mode = process.argv[2];
+  const configDir = mode === '--preview-android' && process.argv[4] ? path.resolve(process.argv[4]) : ROOT;
+  const config = loadConfig(configDir);
   if (mode === '--get') {
     const key = process.argv[3];
     if (!Object.hasOwn(config, key)) throw new Error('未知配置项');
@@ -81,6 +88,7 @@ function main() {
     return;
   }
   if (mode === '--render-site' || mode === '--deploy-site') {
+    if (config.INSTANCE_ID) throw new Error('命名实例请使用 scripts/render-instances.js 生成 VPS 配置');
     if (!config.SERVER_IP) throw new Error('请在 config.local.env 设置 SERVER_IP');
     const site = { DSH_PORT: config.TUNNEL_PUBLIC_PORT, SSH_PORT: config.SERVER_SSH_PORT,
       PUBLIC_ORIGIN: new URL(config.DSH_PUBLIC_URL).origin };
@@ -97,13 +105,17 @@ function main() {
     }
     return;
   }
-  if (mode) throw new Error('未知配置命令');
+  if (mode && mode !== '--preview-android') throw new Error('未知配置命令');
+  if (mode === '--preview-android' && !process.argv[3]) throw new Error('缺少 Android 资源输出目录');
+  const resources = mode ? path.resolve(process.argv[3]) : ROOT;
+  if (mode && fs.existsSync(resources)) throw new Error('预览目录必须不存在');
   requireFields(config, ['APP_NAME', 'DSH_PUBLIC_URL', 'SERVER_HOST', 'SERVER_USER', 'TUNNEL_PUBLIC_PORT', 'DSH_LOCAL_PORT']);
 
   const url = new URL(config.DSH_PUBLIC_URL);
   const host = url.hostname;
   const tokenUrl = config.DSH_TOKEN_URL || '';
   const pin = (config.CERT_PIN || '').toLowerCase();
+  const term = readTermCredentials(configDir);
 
   if (tokenUrl && new URL(tokenUrl).hostname !== host) throw new Error('DSH_TOKEN_URL 与 DSH_PUBLIC_URL 的主机不一致');
   if (pin && !/^[0-9a-f]{64}$/.test(pin)) throw new Error('CERT_PIN 必须是 64 位十六进制 SHA-256');
@@ -112,13 +124,17 @@ function main() {
 <!-- 由 scripts/render-config.js 从 config.env 生成，不要手改。 -->
 <resources>
     <string name="app_name">${escapeXml(config.APP_NAME)}</string>
+    <string name="instance_id">${escapeXml(config.INSTANCE_ID)}</string>
+    <string name="dsh_user">${escapeXml(config.INSTANCE_ID ? term.user : '')}</string>
+    <string name="dsh_pass">${escapeXml(config.INSTANCE_ID ? term.pass : '')}</string>
     <string name="dsh_home">${escapeXml(config.DSH_PUBLIC_URL)}</string>
     <string name="dsh_token_url">${escapeXml(tokenUrl)}</string>
     <string name="dsh_host">${escapeXml(host)}</string>
     <string name="dsh_cert_pin">${escapeXml(pin)}</string>
 </resources>
 `;
-  fs.writeFileSync(path.join(ROOT, 'app/res/values/config.xml'), strings);
+  fs.mkdirSync(path.join(resources, 'app/res/values'), { recursive: true });
+  fs.writeFileSync(path.join(resources, 'app/res/values/config.xml'), strings);
 
   const security = `<?xml version="1.0" encoding="utf-8"?>
 <!-- 由 scripts/render-config.js 生成：只对 DSH 主机放行明文流量。 -->
@@ -129,21 +145,22 @@ function main() {
     <base-config cleartextTrafficPermitted="false" />
 </network-security-config>
 `;
-  fs.writeFileSync(path.join(ROOT, 'app/res/xml/network_security_config.xml'), security);
+  fs.mkdirSync(path.join(resources, 'app/res/xml'), { recursive: true });
+  fs.writeFileSync(path.join(resources, 'app/res/xml/network_security_config.xml'), security);
 
   // 手机壳与 nginx 使用同一入口路径。
   const termUrl = new URL(config.CODEX_WEB_PATH, config.DSH_PUBLIC_URL).toString();
-  const term = readTermCredentials(ROOT);
   const termStrings = `<?xml version="1.0" encoding="utf-8"?>
 <!-- 由 scripts/render-config.js 生成，不要手改。 -->
 <resources>
     <string name="app_name">Codex</string>
+    <string name="instance_id">${escapeXml(config.INSTANCE_ID)}</string>
     <string name="term_home">${escapeXml(termUrl)}</string>
     <string name="term_user">${escapeXml(term.user)}</string>
     <string name="term_pass">${escapeXml(term.pass)}</string>
 </resources>
 `;
-  const termResDir = path.join(ROOT, 'app-term/res/values');
+  const termResDir = path.join(resources, 'app-term/res/values');
   fs.mkdirSync(termResDir, { recursive: true });
   fs.writeFileSync(path.join(termResDir, 'config.xml'), termStrings);
 
@@ -156,11 +173,11 @@ function main() {
     <base-config cleartextTrafficPermitted="false" />
 </network-security-config>
 `;
-  const termXmlDir = path.join(ROOT, 'app-term/res/xml');
+  const termXmlDir = path.join(resources, 'app-term/res/xml');
   fs.mkdirSync(termXmlDir, { recursive: true });
   fs.writeFileSync(path.join(termXmlDir, 'network_security_config.xml'), termSecurity);
 
-  const rendered = renderTemplates(config);
+  const rendered = mode ? [] : renderTemplates(config);
   console.log(`已生成 app/res/values/config.xml、app/res/xml/network_security_config.xml`);
   for (const file of rendered) console.log(`已生成 ${file}`);
 }

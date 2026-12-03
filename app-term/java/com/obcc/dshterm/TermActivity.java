@@ -9,6 +9,7 @@ import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import java.util.ArrayList;
 import org.json.JSONObject;
+import com.obcc.dshremote.Connections;
 import android.graphics.Insets;
 import android.graphics.Color;
 import android.os.Build;
@@ -42,6 +43,8 @@ public class TermActivity extends Activity {
     private ValueCallback<Uri[]> pendingImages;
     private String speechToken;
     private WebView web;
+    private Connections connections;
+    private Connections.Profile profile;
     private LinearLayout errorPanel;
     private TextView errorDetail;
     private TextView conversationTitle;
@@ -53,6 +56,9 @@ public class TermActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        connections = new Connections(this, getString(R.string.term_home), true,
+                getString(R.string.instance_id), getString(R.string.term_user), getString(R.string.term_pass));
+        profile = connections.active();
 
         CookieManager.getInstance().setAcceptCookie(true);
         WebView.setWebContentsDebuggingEnabled(true);
@@ -83,6 +89,10 @@ public class TermActivity extends Activity {
         toolbar.inflateMenu(R.menu.app_menu);
         toolbar.setOnMenuItemClickListener(new Toolbar.OnMenuItemClickListener() {
             @Override public boolean onMenuItemClick(MenuItem item) {
+                if (item.getItemId() == R.id.action_connections) {
+                    connections.show();
+                    return true;
+                }
                 if (item.getItemId() != R.id.action_refresh) return false;
                 reconnect();
                 return true;
@@ -157,9 +167,18 @@ public class TermActivity extends Activity {
         });
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String scheme = request.getUrl().getScheme();
+                if (profile == null || (!"http".equals(scheme) && !"https".equals(scheme))) return null;
+                return profile.rejectForeignRequest(request.getUrl().toString());
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (!"dsh-input".equals(uri.getScheme())) return false;
+                if (!"dsh-input".equals(uri.getScheme())) {
+                    return profile != null && !profile.contains(uri.toString());
+                }
                 String token = uri.getLastPathSegment();
                 if (request.isForMainFrame() && request.hasGesture() && isChatPage()
                         && "dictate".equals(uri.getHost()) && token != null && token.matches("[0-9]{1,20}")) {
@@ -222,7 +241,11 @@ public class TermActivity extends Activity {
             @Override
             public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler,
                                                   String host, String realm) {
-                String configuredHost = android.net.Uri.parse(getString(R.string.term_home)).getHost();
+                if (profile != null) {
+                    if (!profile.authenticate(handler, host, realm)) handler.cancel();
+                    return;
+                }
+                String configuredHost = Uri.parse(home()).getHost();
                 if (configuredHost == null || !configuredHost.equalsIgnoreCase(host) || !"Codex".equals(realm)) {
                     handler.cancel();
                     return;
@@ -231,11 +254,15 @@ public class TermActivity extends Activity {
             }
         });
 
-        web.loadUrl(getString(R.string.term_home));
+        web.loadUrl(home());
+    }
+
+    private String home() {
+        return profile == null ? getString(R.string.term_home) : profile.url;
     }
 
     private boolean chatUrl(Uri uri) {
-        return uri != null && uri.buildUpon().fragment(null).build().equals(Uri.parse(getString(R.string.term_home)));
+        return uri != null && uri.buildUpon().fragment(null).build().equals(Uri.parse(home()));
     }
 
     private boolean isChatPage() {
@@ -244,7 +271,7 @@ public class TermActivity extends Activity {
 
     private void showFailure(Uri failedUrl, String reason) {
         pageReady = false;
-        retryUrl = isChatPage() ? web.getUrl() : chatUrl(failedUrl) ? failedUrl.toString() : getString(R.string.term_home);
+        retryUrl = isChatPage() ? web.getUrl() : chatUrl(failedUrl) ? failedUrl.toString() : home();
         conversationTitle.setText(R.string.app_name);
         String help = reason.startsWith("HTTP 5") ? "服务器暂时无法提供 Codex 页面，请稍后重新连接。"
                 : "请检查手机网络，再重新连接。";
