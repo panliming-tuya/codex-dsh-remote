@@ -12,13 +12,13 @@
 | Linux VPS | 用目标 SSH 账号验证公钥登录，查 nginx、Hysteria2、监听端口与当前 DNAT | 空白机先走第 1 步，已有节点从第 2 步开始 |
 | Android | 用 `adb devices -l` 核对目标手机，检查它实际使用的节点 | 在网页入口和 Mac 服务健康后构建并装相应 APK |
 
-所有针对仓库的命令在 Mac 的仓库根目录运行。SSH 命令内的操作发生在 VPS。使用 Gist 前从 `gh` 获取脚本，核对版本、语法和预期副作用。Gist ID、订阅链接、令牌、证书私钥和真实口令仅在授权的机器间转移，不写入仓库或验收报告。
+所有针对仓库的命令在 Mac 的仓库根目录运行。SSH 命令内的操作发生在 VPS。下载部署脚本后，核对版本、语法和预期副作用。订阅链接、令牌、证书私钥和真实口令仅在授权的机器间转移。
 
 ## 1. 空白 VPS 安装 Hysteria2
 
 使用带 systemd 的 Debian 或 Ubuntu、公网 IPv4，并准备 root SSH 公钥登录。已有节点可核对 Hysteria2 的端口和凭据后直接进入第 2 步。
 
-**使用维护者的 Gist**。在已用 `gh` 登录的 Mac 上给 `HY2_GIST_ID` 赋值，填写 Gist 的 ID，不需要把它写入仓库。运行前将下方服务器地址和 SSH 端口换成实际值。
+在 Mac 上从 [Hysteria2 部署 Gist](https://gist.github.com/panliming-tuya/70e6f35c9db83863f1ed35923d912aa4) 下载脚本。下方命令使用已核对的脚本版本。运行前将服务器地址和 SSH 端口换成实际值。
 
 ```bash
 SERVER_HOST=203.0.113.10
@@ -26,7 +26,7 @@ SERVER_SSH_PORT=22
 work_dir="$(mktemp -d)"
 (
   set -e
-  gh gist view "${HY2_GIST_ID:?请填写 Gist ID}" --filename hy2-deploy.sh --raw > "$work_dir/hy2-deploy.sh"
+  curl -fsSL "https://gist.githubusercontent.com/panliming-tuya/70e6f35c9db83863f1ed35923d912aa4/raw/a59fa82dd8deaa48b8729fb5972204dcedb69333/hy2-deploy.sh" -o "$work_dir/hy2-deploy.sh"
   bash -n "$work_dir/hy2-deploy.sh"
   scp -P "$SERVER_SSH_PORT" "$work_dir/hy2-deploy.sh" "root@$SERVER_HOST:/root/hy2-deploy.sh"
   ssh -p "$SERVER_SSH_PORT" "root@$SERVER_HOST" 'bash /root/hy2-deploy.sh'
@@ -40,7 +40,7 @@ test "$deploy_result" -eq 0
 
 脚本会输出客户端配置的位置，例如 `/root/singbox_client.json` 和 `/root/clash_client.yaml`。在相应的 Hysteria2 节点里读取 `password`、`obfs.password` 和 `tls.server_name`。配置文件、分享链接、订阅 URL 和服务端凭据保留在自己的设备上。
 
-**没有 Gist 访问权限时**，可以使用 Hysteria2 官方安装器。为本项目配置与客户端一致的认证密码、Salamander 密码和 TLS 名称。当前 Mac 出站配置使用端口跳跃，服务端需提供对应的 UDP 范围。现有 VPS 也可以复用已配置的节点。[官方安装脚本](https://v2.hysteria.network/docs/getting-started/Server-Installation-Script/) · [服务端配置](https://v2.hysteria.network/docs/advanced/Full-Server-Config/) · [sing-box Hysteria2 出站](https://sing-box.sagernet.org/configuration/outbound/hysteria2/)
+也可以使用 Hysteria2 官方安装器。为本项目配置与客户端一致的认证密码、Salamander 密码和 TLS 名称。当前 Mac 出站配置使用端口跳跃，服务端需提供对应的 UDP 范围。现有 VPS 也可以复用已配置的节点。[官方安装脚本](https://v2.hysteria.network/docs/getting-started/Server-Installation-Script/) · [服务端配置](https://v2.hysteria.network/docs/advanced/Full-Server-Config/) · [sing-box Hysteria2 出站](https://sing-box.sagernet.org/configuration/outbound/hysteria2/)
 
 ## 2. 安装网页入口
 

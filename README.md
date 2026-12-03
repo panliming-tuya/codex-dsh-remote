@@ -23,7 +23,7 @@
 
 > 先读根目录的 [AGENTS.md](AGENTS.md)，再按 [AI 部署手册](docs/DEPLOYMENT.md) 帮我部署。先检查 Mac、VPS 和 Android 的现状，复用已经可用的组件。部署后按手册逐段验收，说明成功项和阻塞项。
 
-配置和凭据保留在你自己的设备上。维护者的 Hysteria2 Gist 通过有权限的 `gh` 账号获取。
+从空白 VPS 安装时，可直接打开 [Hysteria2 部署脚本](https://gist.github.com/panliming-tuya/70e6f35c9db83863f1ed35923d912aa4)。配置和凭据保留在自己的设备上。
 
 ## 部署好之后怎么用
 
