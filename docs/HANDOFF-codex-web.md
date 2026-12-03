@@ -29,7 +29,7 @@ Mac 浏览器 ──────────────────────
 
 ## 配置变更如何生效
 
-公共默认值在仓库根目录 `config.env`。实际服务器写入 Git 忽略的 `config.local.env`。两者由 `scripts/config.js` 合并；`scripts/render-config.js` 将同一组参数用于 App 资源、launchd 和服务器站点。字段、示例和首次部署命令见 [README](../README.md#配置自己的服务器)。
+公共默认值在仓库根目录 `config.env`。实际服务器写入 Git 忽略的 `config.local.env`。两者由 `scripts/config.js` 合并；`scripts/render-config.js` 将同一组参数用于 App 资源、launchd 和服务器站点。字段、示例和首次部署命令见 [AI 部署手册](DEPLOYMENT.md#2-安装网页入口)。
 
 | 变更 | 更新动作 |
 | --- | --- |
