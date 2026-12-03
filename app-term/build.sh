@@ -43,8 +43,8 @@ mkdir -p "$OUT/res" "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
 # 3. compile java against the platform
 find "$APP/java" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
-"$JAVA_HOME_BIN/javac" -source 8 -target 8 -bootclasspath "$PLATFORM" \
-  -classpath "$PLATFORM" -d "$OUT/classes" @"$OUT/sources.txt" 2>&1 | grep -v 'bootstrap class path' || true
+"$JAVA_HOME_BIN/javac" -Xlint:-options -source 8 -target 8 -bootclasspath "$PLATFORM" \
+  -classpath "$PLATFORM" -d "$OUT/classes" @"$OUT/sources.txt"
 
 # 4. dex
 "$BUILD_TOOLS/d8" --min-api 24 --lib "$PLATFORM" --output "$OUT/dex" \

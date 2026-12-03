@@ -24,3 +24,9 @@ app-term/build/
 .term-credentials
 app-term/res/values/config.xml
 app-term/res/xml/network_security_config.xml
+
+# Codex Web 运行依赖
+deploy/codex-web/node_modules/
+
+# 本机服务器、地址与部署参数
+/config.local.env

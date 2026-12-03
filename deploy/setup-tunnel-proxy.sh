@@ -3,17 +3,21 @@
 # 凭据不入库，由本脚本按参数写到用户目录（600）。
 #
 # 用法：
-#   HY2_SERVER=192.0.2.22 HY2_PASSWORD=... HY2_OBFS=... HY2_SNI=... ./deploy/setup-tunnel-proxy.sh
+#   HY2_SERVER=<host> HY2_PASSWORD=... HY2_OBFS=... HY2_SNI=... ./deploy/setup-tunnel-proxy.sh
 # 可选：HY2_PORT（默认 20000）、HY2_PORTS（默认 20000:50000）、PROXY_PORT（默认 7891）
 set -euo pipefail
 
-: "${HY2_SERVER:?需要 HY2_SERVER}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+get_setting() { node "$ROOT/scripts/render-config.js" --get "$1"; }
+HY2_SERVER="${HY2_SERVER:-$(get_setting HY2_SERVER)}"
+HY2_SERVER="${HY2_SERVER:-$(get_setting SERVER_HOST)}"
 : "${HY2_PASSWORD:?需要 HY2_PASSWORD}"
 : "${HY2_OBFS:?需要 HY2_OBFS}"
-HY2_PORT="${HY2_PORT:-20000}"
-HY2_PORTS="${HY2_PORTS:-20000:50000}"
-HY2_SNI="${HY2_SNI:-www.zoom.us}"
-PROXY_PORT="${PROXY_PORT:-7891}"
+HY2_PORT="${HY2_PORT:-$(get_setting HY2_PORT)}"
+HY2_PORTS="${HY2_PORTS:-$(get_setting HY2_PORTS)}"
+HY2_SNI="${HY2_SNI:-$(get_setting HY2_SNI)}"
+: "${HY2_SNI:?需要设置 HY2_SNI}"
+PROXY_PORT="${PROXY_PORT:-$(get_setting TUNNEL_PROXY_PORT)}"
 
 DIR="$HOME/Library/Application Support/dsh-webview"
 mkdir -p "$DIR"

@@ -1,31 +1,13 @@
 #!/bin/bash
 # 在服务器上部署 DSH 的入口：nginx 回环反代 + cookie 注入位 + OUTPUT DNAT。
 #
-# 用法（在 Mac 上执行，脚本经 stdin 送过去）：
-#   ssh root@<host> 'bash -s' < deploy/server-site.sh
-#
-# 可覆盖的环境变量：
-#   DSH_PORT            nginx 回环端口       默认 28443
-#   TUNNEL_REMOTE_PORT  ssh -R 绑定的端口    默认 8765
-#   DSH_AUTHORITY       Host 改写目标        默认 127.0.0.1:61784
-#   SERVER_IP           服务器公网 IPv4      默认自动探测
-#   PREFIX              渲染根目录（干跑用） 默认空
-#
-# 幂等：重复执行只会覆盖同名配置并 reload。
+# 在 Mac 上用 node scripts/render-config.js --deploy-site 应用本机配置。
+# 只渲染 nginx：node scripts/render-config.js --render-site | PREFIX="$目录" bash
 set -euo pipefail
-
-DSH_PORT="${DSH_PORT:-28443}"
-TUNNEL_REMOTE_PORT="${TUNNEL_REMOTE_PORT:-8765}"
-SSH_PORT="${SSH_PORT:-22}"
-TERM_REMOTE_PORT="${TERM_REMOTE_PORT:-8766}"
-CODEX_WEB_REMOTE_PORT="${CODEX_WEB_REMOTE_PORT:-8767}"
-DSH_AUTHORITY="${DSH_AUTHORITY:-127.0.0.1:61784}"
+: "${DSH_PORT:?}" "${TUNNEL_REMOTE_PORT:?}" "${SSH_PORT:?}" "${TERM_REMOTE_PORT:?}"
+: "${CODEX_WEB_REMOTE_PORT:?}" "${DSH_AUTHORITY:?}" "${SERVER_IP:?}" "${CODEX_WEB_PATH:?}" "${PUBLIC_ORIGIN:?}"
 PREFIX="${PREFIX:-}"
-
-[ "$(id -u)" = "0" ] || { echo "需要 root" >&2; exit 1; }
-
-SERVER_IP="${SERVER_IP:-$(curl -s4 --max-time 5 https://api.ipify.org || true)}"
-[ -n "$SERVER_IP" ] || { echo "无法确定公网 IP，请显式设置 SERVER_IP" >&2; exit 1; }
+if [ -z "$PREFIX" ] && [ "$(id -u)" != "0" ]; then echo "需要 root" >&2; exit 1; fi
 
 echo "部署参数: DSH_PORT=$DSH_PORT TUNNEL=$TUNNEL_REMOTE_PORT AUTHORITY=$DSH_AUTHORITY SERVER_IP=$SERVER_IP PREFIX=${PREFIX:-/}"
 
@@ -47,12 +29,14 @@ map \$http_upgrade \$dsh_connection_upgrade {
 MAP
 
 # 2a) 终端入口的独立口令（只生成一次）
-if [ ! -f "${PREFIX}/etc/nginx/dsh-term.htpasswd" ]; then
+if [ -z "$PREFIX" ] && [ ! -f /etc/nginx/dsh-term.htpasswd ]; then
+    umask 077
     TERM_PASS=$(openssl rand -base64 18 | tr -dc 'A-Za-z0-9' | cut -c1-16)
     printf 'dsh:%s\n' "$(openssl passwd -apr1 "$TERM_PASS")" > "${PREFIX}/etc/nginx/dsh-term.htpasswd"
     printf '%s\n' "$TERM_PASS" > "${PREFIX}/root/dsh-term-password.txt" 2>/dev/null || true
     chmod 644 "${PREFIX}/etc/nginx/dsh-term.htpasswd"
-    echo "终端口令已生成：$TERM_PASS"
+    umask 022
+    echo "终端口令已写入 /root/dsh-term-password.txt"
 fi
 
 # 2) 站点：只监听回环，公网不暴露
@@ -66,7 +50,7 @@ server {
     client_max_body_size 50m;
 
     # Codex Web UI（SSE + JSON-RPC 桥）
-    location /codex/ {
+    location ${CODEX_WEB_PATH} {
         auth_basic           "Codex";
         auth_basic_user_file ${PREFIX}/etc/nginx/dsh-term.htpasswd;
 
@@ -115,7 +99,7 @@ server {
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;
 
-        proxy_redirect http://${DSH_AUTHORITY}/ http://${SERVER_IP}:${DSH_PORT}/;
+        proxy_redirect http://${DSH_AUTHORITY}/ ${PUBLIC_ORIGIN}/;
     }
 }
 SITE
@@ -125,7 +109,7 @@ SITE
     echo "# 由 deploy/mint-cookie.sh 生成，勿手改" > "${PREFIX}/etc/nginx/snippets/dsh-cookie.conf"
 
 if [ -n "$PREFIX" ]; then
-    echo "干跑完成，配置已生成到 $PREFIX，未启用"
+    echo "干跑完成，配置已生成到 ${PREFIX}，未启用"
     exit 0
 fi
 
@@ -138,6 +122,8 @@ systemctl reload nginx
 # 两条 DNAT：
 #   ${DSH_PORT} —— Mac 的 SSH 反向隧道经 hysteria 进来后落到回环 nginx
 #   22         —— 同上，隧道自身的入口（避免 hairpin 不可用导致自连失败）
+# 先让已加载的旧单元按旧参数移除其规则，再启用新端口。
+if systemctl is-active --quiet dsh-dnat.service; then systemctl stop dsh-dnat.service; fi
 cat > /etc/systemd/system/dsh-dnat.service <<UNIT
 [Unit]
 Description=DSH 入口 DNAT (${SERVER_IP}:${DSH_PORT}/${SSH_PORT} -> 回环)

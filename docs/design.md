@@ -96,7 +96,7 @@ DSH 的入口**不监听任何公网端口**，公网扫不到：
    「家宽 → 海外 VPS:22」的裸 SSH 长连接。
 
    关键配套：服务器 `OUTPUT` 上要有 **22 和入口端口两条 DNAT**。
-   hysteria 服务端收到「连 192.0.2.21:22」时会去拨自己的公网 IP，
+   hysteria 服务端收到「连 <服务器公网 IP>:22」时会去拨自己的公网 IP，
    而该机 **hairpin 不可用**，不 DNAT 就会超时。
 
    > 走过两个弯路：先试过经 Clash 出站，但 Clash 的节点里就包含服务器自身，
@@ -165,19 +165,11 @@ token 存起来复用"。
 轮询在唤醒后会立即补一次，状态最终一致。脚本自己记录 `schedule.state`，
 只在状态翻转时写日志，平时无噪音。
 
-## 7.3 手机终端：为什么只能 resume，不能实时
+## 7.3 Codex 的共享 daemon
 
-Codex 与 DSH 的关键差别：DSH 有自带 Web UI（HTTP），一个 WebView 就能共享同一进程；
-Codex 只有 **unix socket 上的 JSON-RPC**（`~/.codex/ipc/ipc.sock`），没有 Web 界面。
+把“看同一份历史”当作实时共享会漏掉正在发生的事件。旧版 ttyd 通过独立 CLI 恢复历史，当前方案让 Mac 网页和手机共用一个桥接服务，由同一 app-server daemon 持有任务。观察端可以晚加入，关掉页面也不会中断任务。官方 Remote Control 在早期测试的 workspace 返回过 HTTP 403，项目选择了获准使用的自建入口。
 
-所以走 `ttyd + codex resume`：能读同一份 rollout 文件、接着聊，但**是新进程**，
-看不到另一个进程里正在流式输出的那一轮。若两边同时写同一个会话，还会互相干扰。
-
-要真正做到实时，唯一办法是让 Codex 本身跑在 tmux 里，两端 attach 同一会话
-（同一进程），否则无解。
-
-官方 `remote-control` 本可解决，但需要 workspace 开通；实测返回
-`codex_workspace_access_denied`（HTTP 403）。
+手机壳仅负责打开配置的 URL、登录和原生工具栏。聊天 UI 由 Mac 提供，因此日常排版调整只需刷新。审批、中断和会话删除使用 daemon 原有接口，目录分组和折叠状态属于显示层。部署参数分别有公共默认值和本机覆盖值，防止 Android、nginx 和 SSH 各维护一份端口或路径。具体生命周期和配置生效范围见[网页方案](HANDOFF-codex-web.md)。
 
 ## 8. LiveShare 与这套方案的关系
 

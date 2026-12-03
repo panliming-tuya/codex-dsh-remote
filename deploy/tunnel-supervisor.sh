@@ -27,7 +27,7 @@ log() { printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$*" >>"$LOG"; }
 
 # 清掉服务器上占着转发端口的僵尸会话（断线后 sshd 有时不回收）
 reap_zombie() {
-    ssh -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new \
+    ssh -p "${SERVER_SSH_PORT:-22}" -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new \
         "${SERVER_USER}@${SERVER_HOST}" \
         "for port in ${TUNNEL_REMOTE_PORT} ${TERM_REMOTE_PORT} ${CODEX_WEB_REMOTE_PORT}; do
            for p in \$(ss -lntp 2>/dev/null | grep \":\${port} \" | grep -o 'pid=[0-9]*' | cut -d= -f2); do
@@ -42,7 +42,7 @@ while true; do
     started=$(date +%s)
     log "tunnel connecting (attempt $((failures + 1)), backoff ${delay}s)"
 
-    ssh -N \
+    ssh -p "${SERVER_SSH_PORT:-22}" -N \
         -o "ProxyCommand=nc -X connect -x 127.0.0.1:${TUNNEL_PROXY_PORT} %h %p" \
         -o BatchMode=yes \
         -o ExitOnForwardFailure=yes \

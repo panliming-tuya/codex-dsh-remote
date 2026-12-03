@@ -1,196 +1,80 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Codex</title>
-<style>
-  :root { color-scheme: dark; --bg:#0d1117; --panel:#161b22; --line:#30363d;
-          --fg:#c9d1d9; --dim:#8b949e; --accent:#58a6ff; --user:#1f6feb; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
-               font:15px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; }
-  #app { display:flex; height:100dvh; }
-  /* 会话列表 */
-  #side { width:280px; border-right:1px solid var(--line); display:flex; flex-direction:column;
-          background:var(--panel); }
-  #side header { padding:12px 14px; border-bottom:1px solid var(--line); font-weight:600;
-                 display:flex; justify-content:space-between; align-items:center; }
-  #threads { overflow-y:auto; flex:1; }
-  .thread { padding:10px 14px; border-bottom:1px solid #21262d; cursor:pointer; }
-  .thread:active { background:#1f2937; }
-  .thread.sel { background:#1f2937; border-left:3px solid var(--accent); }
-  .thread .t { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .thread .m { font-size:11px; color:var(--dim); margin-top:2px; }
-  /* 主区 */
-  #main { flex:1; display:flex; flex-direction:column; min-width:0; }
-  #top { padding:10px 14px; border-bottom:1px solid var(--line); display:flex; align-items:center;
-         gap:10px; }
-  #top .title { flex:1; font-size:13px; color:var(--dim); overflow:hidden;
-                text-overflow:ellipsis; white-space:nowrap; }
-  #msgs { flex:1; overflow-y:auto; padding:14px; }
-  .msg { margin-bottom:16px; }
-  .msg .who { font-size:11px; color:var(--dim); margin-bottom:4px; }
-  .msg .body { white-space:pre-wrap; word-break:break-word; }
-  .msg.user .body { background:var(--user); padding:8px 12px; border-radius:12px 12px 2px 12px;
-                    display:inline-block; max-width:88%; }
-  .msg.agent .body { background:#161b22; border:1px solid var(--line); padding:10px 12px;
-                     border-radius:12px; }
-  .msg.tool .body { font-family:ui-monospace,Menlo,monospace; font-size:12px; color:var(--dim);
-                    background:#0b0f14; border:1px solid #21262d; padding:8px; border-radius:8px;
-                    max-height:220px; overflow:auto; }
-  /* 输入 */
-  #composer { border-top:1px solid var(--line); padding:10px; display:flex; gap:8px;
-              padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
-  #input { flex:1; resize:none; background:#0b0f14; color:var(--fg); border:1px solid var(--line);
-           border-radius:10px; padding:10px; font:inherit; max-height:140px; }
-  #send { width:52px; border:none; border-radius:10px; background:var(--accent); color:#fff;
-          font-size:16px; }
-  #send[disabled] { opacity:.45; }
-  #hint { font-size:11px; color:var(--dim); padding:0 14px 6px; }
-  @media (max-width:640px) { #side { position:fixed; inset:0 auto 0 0; z-index:10; transform:translateX(-100%);
-                                     transition:transform .2s; width:82%; }
-                             #side.open { transform:none; box-shadow:0 0 0 100vmax rgba(0,0,0,.5); } }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+  <meta name="theme-color" content="#ffffff">
+  <title>Codex</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app">
-  <aside id="side">
-    <header><span>会话</span><button id="refresh" style="background:none;border:none;color:var(--accent)">刷新</button></header>
-    <div id="threads"></div>
+  <aside id="side" aria-label="工作目录和会话">
+    <header class="brand"><span class="mark" aria-hidden="true"></span><strong>Codex</strong><button id="refresh" class="icon" aria-label="刷新会话" title="刷新会话">↻</button><button id="close" class="icon" aria-label="关闭目录">×</button></header>
+    <button id="new" class="primary"><span aria-hidden="true">＋</span> 新对话</button>
+    <label class="search-box"><span aria-hidden="true"></span><input id="search" type="search" placeholder="搜索对话或目录" aria-label="搜索已载入的目录或会话"></label>
+    <div class="list-switch" role="group" aria-label="会话列表视图">
+      <button id="recent-view" aria-controls="threads" aria-pressed="true">最近会话</button>
+      <button id="folders-view" aria-controls="threads" aria-pressed="false">工作目录</button>
+    </div>
+    <nav id="threads" aria-label="按目录浏览会话"></nav>
+    <button id="more" hidden>加载更早的会话</button>
   </aside>
+  <button id="shade" hidden aria-label="关闭目录"></button>
   <main id="main">
-    <div id="top">
-      <button id="menu" style="background:none;border:none;color:var(--accent);font-size:18px">☰</button>
-      <div class="title" id="title">选择会话</div>
-    </div>
-    <div id="msgs"></div>
-    <div id="hint"></div>
-    <div id="composer">
-      <textarea id="input" rows="1" placeholder="发消息…"></textarea>
-      <button id="send" disabled>↑</button>
-    </div>
+    <header id="top"><button id="menu" class="icon panel-icon" aria-controls="side" aria-label="打开侧边栏"></button>
+      <div class="heading"><h1 id="title">Codex</h1></div>
+      <button id="compose-new" class="icon new-icon" title="新对话" aria-label="新对话">＋</button>
+    </header>
+    <section id="conversation" aria-label="对话">
+      <div id="empty"><span class="mark" aria-hidden="true"></span><h2>想一起做点什么？</h2>
+</div>
+      <div class="transcript"><button id="older-turns" hidden>加载更早的消息</button><div id="msgs"></div>
+        <div id="queued"></div>
+        <div id="outbox" class="msg user" hidden><div class="body"></div></div>
+        <div id="waiting" role="status" hidden><span class="pulse" aria-hidden="true"></span>正在回复</div>
+      </div>
+    </section>
+    <div id="requests" aria-live="polite"></div>
+    <footer><div id="status-line" hidden><span id="hint" role="status"></span><button id="retry" hidden>重新连接</button></div><div id="composer">
+      <div id="attachments" hidden></div>
+      <textarea id="input" rows="1" aria-label="消息" placeholder="给 Codex 发消息…"></textarea>
+      <div class="composer-tools"><button id="directory" class="directory-chip" aria-label="选择工作目录" aria-haspopup="dialog"><span class="folder-glyph" aria-hidden="true"></span><span id="directory-name">选择工作目录</span><span class="chevron" aria-hidden="true"></span></button>
+      <button id="composer-settings" class="compose-tool" aria-label="模型和权限" title="模型和权限">设置</button>
+      <button id="attach-image" class="compose-tool" aria-label="添加图片" title="添加图片">图片</button>
+      <input type="file" id="image-picker" multiple accept="image/*" hidden>
+      <button id="dictate" class="compose-tool" aria-label="语音输入" title="语音输入">语音</button>
+      <button id="send" aria-label="发送" title="发送" disabled><span aria-hidden="true"></span></button>
+      <button id="stop" aria-label="停止回复" title="停止回复" hidden><span aria-hidden="true"></span></button>
+      </div>
+    </div></footer>
   </main>
 </div>
-<script>
-const $ = (id) => document.getElementById(id);
-let threads = [], current = null, streaming = null;
-
-async function rpc(method, params) {
-  const r = await fetch('rpc', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ method, params }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
-  return j.result;
-}
-
-function esc(s) { return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
-
-async function loadThreads() {
-  const res = await rpc('thread/list', {});
-  threads = (res && res.data) || [];
-  const box = $('threads');
-  box.innerHTML = threads.map((t, i) => {
-    const title = t.name || t.preview || t.id;
-    const d = t.updatedAt ? new Date(t.updatedAt).toLocaleString() : '';
-    return `<div class="thread" data-id="${t.id}" data-i="${i}">
-      <div class="t">${esc(title).slice(0, 120)}</div><div class="m">${esc(d)}</div></div>`;
-  }).join('') || '<div style="padding:14px;color:#8b949e">没有会话</div>';
-  box.querySelectorAll('.thread').forEach(el => {
-    el.onclick = () => openThread(el.dataset.id);
-  });
-}
-
-function itemToMessage(item) {
-  const type = item.type || item.kind;
-  if (type === 'agentMessage') return { who: 'Codex', cls: 'agent', text: item.text || (item.content && item.content.map(c=>c.text).join('')) || '' };
-  if (type === 'userMessage') return { who: '我', cls: 'user', text: (item.content||[]).map(c=>c.text||'').join('') };
-  if (type === 'commandExecution') return { who: '命令', cls: 'tool', text: '$ ' + (item.command || '') + '\n' + (item.aggregatedOutput || '') };
-  if (type === 'reasoning') return null;
-  return { who: type || '事件', cls: 'tool', text: JSON.stringify(item).slice(0, 800) };
-}
-
-function renderTurns(turns) {
-  const box = $('msgs');
-  box.innerHTML = '';
-  const ordered = [...turns].reverse();
-  for (const turn of ordered) {
-    for (const item of (turn.items || [])) {
-      const m = itemToMessage(item);
-      if (m && m.text) addMessage(m.who, m.cls, m.text);
-    }
-  }
-  box.scrollTop = box.scrollHeight;
-  $('send').disabled = false;
-}
-
-function addMessage(who, cls, text) {
-  const d = document.createElement('div');
-  d.className = 'msg ' + cls;
-  d.innerHTML = `<div class="who">${esc(who)}</div><div class="body">${esc(text)}</div>`;
-  $('msgs').appendChild(d);
-  $('msgs').scrollTop = $('msgs').scrollHeight;
-  return d;
-}
-
-async function openThread(id) {
-  const res = await rpc('thread/read', { threadId: id });
-  const t = (res && res.thread) || { id };
-  current = t;
-  $('title').textContent = t.name || t.preview || t.id;
-  $('msgs').innerHTML = '<div style="color:#8b949e">载入中…</div>';
-  const turns = await rpc('thread/turns/list', {
-    threadId: id, limit: 30, sortDirection: 'desc', itemsView: 'full',
-  });
-  renderTurns((turns && turns.data) || []);
-  $('side').classList.remove('open');
-}
-
-async function send() {
-  const text = $('input').value.trim();
-  if (!text || !current) return;
-  $('input').value = '';
-  addMessage('我', 'user', text);
-  $('send').disabled = true;
-  try {
-    streaming = addMessage('Codex', 'agent', '');
-    await rpc('turn/start', {
-      threadId: current.id,
-      input: [{ type: 'text', text }],
-    });
-  } catch (e) {
-    addMessage('错误', 'tool', String(e.message || e));
-  } finally {
-    $('send').disabled = false;
-  }
-}
-
-// SSE：接收流式增量
-const es = new EventSource('events');
-es.onmessage = (ev) => {
-  let m; try { m = JSON.parse(ev.data); } catch { return; }
-  if (m.method === 'item/agentMessage/delta' && streaming) {
-    streaming.querySelector('.body').textContent += (m.params && m.params.delta) || '';
-    $('msgs').scrollTop = $('msgs').scrollHeight;
-  } else if (m.method === 'item/completed') {
-    streaming = null;
-  }
-};
-
-$('send').onclick = send;
-$('input').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
-});
-$('refresh').onclick = loadThreads;
-$('menu').onclick = () => $('side').classList.toggle('open');
-$('input').addEventListener('input', function () {
-  this.style.height = 'auto';
-  this.style.height = Math.min(this.scrollHeight, 140) + 'px';
-});
-
-loadThreads().catch(e => { $('threads').innerHTML = '<div style="padding:14px;color:#f85149">' + esc(e.message) + '</div>'; });
-</script>
+<dialog id="settings-dialog" aria-labelledby="settings-heading">
+  <h2 id="settings-heading">模型和权限</h2>
+  <p id="current-settings" role="status"></p>
+  <button id="settings-retry" hidden>重新读取设置</button>
+  <button class="setting-row" id="model-choice" aria-haspopup="dialog"><span>模型</span><strong></strong></button>
+  <button class="setting-row" id="permission-choice" aria-haspopup="dialog"><span>权限</span><strong></strong></button>
+  <div class="dialog-buttons"><button id="settings-cancel">取消</button><button id="settings-apply">应用到下次发送</button></div>
+</dialog>
+<dialog id="choice-dialog" aria-labelledby="choice-title">
+  <header><h2 id="choice-title"></h2><button id="choice-close" class="icon" aria-label="关闭选项">×</button></header>
+  <div id="choice-list"></div>
+</dialog>
+<dialog id="chat-actions" aria-labelledby="action-heading">
+  <h2 id="action-heading"></h2>
+  <p id="action-info"></p>
+  <div id="action-options">
+    <button id="choose-rename">重命名</button>
+    <button id="choose-delete" class="danger-text">删除对话</button>
+  </div>
+  <input id="action-name" hidden maxlength="120" aria-label="对话名称">
+  <p id="action-error" role="alert" hidden></p>
+  <div class="dialog-buttons"><button id="action-cancel">取消</button><button id="action-confirm" hidden></button></div>
+</dialog>
+<script src="markdown-it.js"></script>
+<script src="composer.js"></script>
+<script src="app.js"></script>
 </body>
 </html>

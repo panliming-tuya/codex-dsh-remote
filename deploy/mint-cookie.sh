@@ -11,7 +11,7 @@ export PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 
 AUTHORITY="${DSH_AUTHORITY:-127.0.0.1:51682}"
 DAYS="${DSH_COOKIE_DAYS:-30}"
-SERVER="${DSH_SERVER:-root@192.0.2.21}"
+SERVER="${DSH_SERVER:?需要在本机配置服务器并重新渲染启动项}"
 SNIPPET="/etc/nginx/snippets/dsh-cookie.conf"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -36,6 +36,6 @@ PY
 )
 
 printf 'proxy_set_header Cookie "%s";\n' "$COOKIE" > "$TMP/snippet.conf"
-scp -q -o StrictHostKeyChecking=no -o BatchMode=yes "$TMP/snippet.conf" "$SERVER:$SNIPPET"
-ssh -o StrictHostKeyChecking=no -o BatchMode=yes "$SERVER" \
+scp -P "${SERVER_SSH_PORT:-22}" -q -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$TMP/snippet.conf" "$SERVER:$SNIPPET"
+ssh -p "${SERVER_SSH_PORT:-22}" -o StrictHostKeyChecking=accept-new -o BatchMode=yes "$SERVER" \
     'nginx -t >/dev/null 2>&1 && systemctl reload nginx && echo "cookie refreshed: $(date -Is)"'

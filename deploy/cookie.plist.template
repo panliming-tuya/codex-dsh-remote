@@ -13,6 +13,7 @@
   <dict>
     <key>DSH_AUTHORITY</key><string>{{DSH_AUTHORITY}}</string>
     <key>DSH_COOKIE_DAYS</key><string>{{DSH_COOKIE_DAYS}}</string>
+    <key>SERVER_SSH_PORT</key><string>{{SERVER_SSH_PORT}}</string>
     <key>DSH_SERVER</key><string>{{SERVER_USER}}@{{SERVER_HOST}}</string>
   </dict>
   <key>RunAtLoad</key><true/>

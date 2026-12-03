@@ -1,11 +1,12 @@
 #!/bin/bash
-# 在 Mac 上安装三个 launchd 启动项：反向隧道 + 桌面端口转发 + 会话 cookie 续签。
+# 按各 plist 声明的 Label 安装本机服务。
 # 前置：config.env 已填好、到服务器的 SSH 免密登录可用（公钥已加入 authorized_keys）。
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 AGENTS="$HOME/Library/LaunchAgents"
 
+npm ci --prefix "$ROOT/deploy/codex-web" --omit=dev --ignore-scripts --no-audit --no-fund
 node "$ROOT/scripts/render-config.js" >/dev/null
 
 # 隧道出站代理需要先配好 Hysteria2 凭据（不入库）
@@ -16,17 +17,24 @@ if [ ! -f "$PROXY_CFG" ]; then
   exit 1
 fi
 
-if ! ssh -o BatchMode=yes -o ConnectTimeout=8 \
-      "$(grep '^SERVER_USER=' "$ROOT/config.env" | cut -d= -f2)@$(grep '^SERVER_HOST=' "$ROOT/config.env" | cut -d= -f2)" true 2>/dev/null; then
-  echo "无法免密 SSH 到服务器。先执行：ssh-copy-id <user>@<host>" >&2
+get_setting() { node "$ROOT/scripts/render-config.js" --get "$1"; }
+if ! ssh -p "$(get_setting SERVER_SSH_PORT)" -o BatchMode=yes -o ConnectTimeout=8 \
+      "$(get_setting SERVER_USER)@$(get_setting SERVER_HOST)" true 2>/dev/null; then
+  echo "无法免密 SSH 到配置的服务器，请检查地址、SSH 端口和公钥" >&2
   exit 1
 fi
 
-for name in tunnel-proxy tunnel forward cookie schedule term codexweb; do
-  label="com.obcc.dsh-${name}"
+for name in tunnel-proxy tunnel forward cookie schedule term codex-web; do
+  plist="$name.plist"
+  label=$(/usr/libexec/PlistBuddy -c 'Print :Label' "$ROOT/deploy/$plist")
   launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
-  cp "$ROOT/deploy/$name.plist" "$AGENTS/$label.plist"
-  launchctl bootstrap "gui/$(id -u)" "$AGENTS/$label.plist"
+  cp "$ROOT/deploy/$plist" "$AGENTS/$label.plist"
+  # bootout 返回时旧 job 可能仍在注销。
+  for attempt in 1 2 3 4 5; do
+    if launchctl bootstrap "gui/$(id -u)" "$AGENTS/$label.plist"; then break; fi
+    [ "$attempt" -lt 5 ] || exit 1
+    sleep 1
+  done
   echo "已加载 $label"
 done
 

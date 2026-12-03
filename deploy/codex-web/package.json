@@ -1,0 +1,8 @@
+{
+  "name": "dsh-codex-web",
+  "private": true,
+  "dependencies": {
+    "markdown-it": "^15.0.3",
+    "ws": "^8.18.3"
+  }
+}

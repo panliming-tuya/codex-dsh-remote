@@ -13,6 +13,7 @@
   <key>EnvironmentVariables</key>
   <dict>
     <key>SERVER_USER</key><string>{{SERVER_USER}}</string>
+    <key>SERVER_SSH_PORT</key><string>{{SERVER_SSH_PORT}}</string>
     <key>SERVER_HOST</key><string>{{SERVER_HOST}}</string>
     <key>TUNNEL_REMOTE_PORT</key><string>{{TUNNEL_REMOTE_PORT}}</string>
     <key>DSH_LOCAL_PORT</key><string>{{DSH_LOCAL_PORT}}</string>

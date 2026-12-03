@@ -12,17 +12,7 @@ const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
 
-function readConfig(file) {
-  const values = {};
-  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const at = trimmed.indexOf('=');
-    if (at < 0) continue;
-    values[trimmed.slice(0, at).trim()] = trimmed.slice(at + 1).trim();
-  }
-  return values;
-}
+const { loadConfig } = require('./config');
 
 function requireFields(config, fields) {
   const missing = fields.filter(name => !config[name]);
@@ -36,25 +26,10 @@ function escapeXml(value) {
 function renderTemplates(config) {
   const dir = path.join(ROOT, 'deploy');
   const replacements = {
-    APP_NAME: config.APP_NAME,
-    SERVER_HOST: config.SERVER_HOST,
-    SERVER_SSH_PORT: config.SERVER_SSH_PORT,
-    SERVER_USER: config.SERVER_USER,
-    TUNNEL_PUBLIC_PORT: config.TUNNEL_PUBLIC_PORT,
-    TUNNEL_REMOTE_PORT: config.TUNNEL_REMOTE_PORT,
-    TUNNEL_PROXY_PORT: config.TUNNEL_PROXY_PORT,
-    TERM_LOCAL_PORT: config.TERM_LOCAL_PORT,
-    TERM_REMOTE_PORT: config.TERM_REMOTE_PORT,
-    CODEX_WEB_LOCAL_PORT: config.CODEX_WEB_LOCAL_PORT,
-    CODEX_WEB_REMOTE_PORT: config.CODEX_WEB_REMOTE_PORT,
+    ...config,
     HOME_DIR: process.env.HOME,
-    TUNNEL_QUIET_START: config.TUNNEL_QUIET_START,
-    TUNNEL_QUIET_END: config.TUNNEL_QUIET_END,
-    DSH_LOCAL_PORT: config.DSH_LOCAL_PORT,
     PROJECT_DIR: ROOT,
     NODE_BIN: process.execPath,
-    DSH_AUTHORITY: config.DSH_AUTHORITY,
-    DSH_COOKIE_DAYS: config.DSH_COOKIE_DAYS,
   };
   const rendered = [];
   for (const name of fs.readdirSync(dir)) {
@@ -62,7 +37,7 @@ function renderTemplates(config) {
     const source = fs.readFileSync(path.join(dir, name), 'utf8');
     const output = source.replace(/\{\{([A-Z_]+)\}\}/g, (whole, key) => {
       if (!(key in replacements)) throw new Error(`${name} 使用了未知占位符 ${whole}`);
-      return replacements[key];
+      return escapeXml(replacements[key]);
     });
     const target = path.join(dir, name.replace(/\.template$/, ''));
     fs.writeFileSync(target, output);
@@ -89,7 +64,32 @@ function readTermCredentials(projectRoot) {
 }
 
 function main() {
-  const config = readConfig(path.join(ROOT, 'config.env'));
+  const config = loadConfig();
+  const mode = process.argv[2];
+  if (mode === '--get') {
+    const key = process.argv[3];
+    if (!Object.hasOwn(config, key)) throw new Error('未知配置项');
+    process.stdout.write(config[key]);
+    return;
+  }
+  if (mode === '--render-site' || mode === '--deploy-site') {
+    if (!config.SERVER_IP) throw new Error('请在 config.local.env 设置 SERVER_IP');
+    const site = { DSH_PORT: config.TUNNEL_PUBLIC_PORT, SSH_PORT: config.SERVER_SSH_PORT,
+      PUBLIC_ORIGIN: new URL(config.DSH_PUBLIC_URL).origin };
+    for (const key of ['SERVER_IP','DSH_AUTHORITY','TERM_REMOTE_PORT','TUNNEL_REMOTE_PORT','CODEX_WEB_REMOTE_PORT','CODEX_WEB_PATH']) site[key] = config[key];
+    const script = Object.entries(site).map(([k, v]) => k + '=' + v).join('\n') + '\n' +
+      fs.readFileSync(path.join(ROOT, 'deploy/server-site.sh'), 'utf8');
+    if (mode === '--render-site') process.stdout.write(script);
+    else {
+      const { spawnSync } = require('node:child_process');
+      const result = spawnSync('ssh', ['-p', config.SERVER_SSH_PORT, config.SERVER_USER + '@' + config.SERVER_HOST, 'bash -s'],
+        { input: script, stdio: ['pipe', 'inherit', 'inherit'] });
+      if (result.error) throw result.error;
+      if (result.status !== 0) throw new Error('服务器站点部署失败');
+    }
+    return;
+  }
+  if (mode) throw new Error('未知配置命令');
   requireFields(config, ['APP_NAME', 'DSH_PUBLIC_URL', 'SERVER_HOST', 'SERVER_USER', 'TUNNEL_PUBLIC_PORT', 'DSH_LOCAL_PORT']);
 
   const url = new URL(config.DSH_PUBLIC_URL);
@@ -123,8 +123,8 @@ function main() {
 `;
   fs.writeFileSync(path.join(ROOT, 'app/res/xml/network_security_config.xml'), security);
 
-  // 终端 App（app-term）：复用同一个 host 与端口，路径 /term/
-  const termUrl = new URL('/codex/', config.DSH_PUBLIC_URL).toString();
+  // 手机壳与 nginx 使用同一入口路径。
+  const termUrl = new URL(config.CODEX_WEB_PATH, config.DSH_PUBLIC_URL).toString();
   const term = readTermCredentials(ROOT);
   const termStrings = `<?xml version="1.0" encoding="utf-8"?>
 <!-- 由 scripts/render-config.js 生成，不要手改。 -->

@@ -1,177 +1,77 @@
 # DSH-webview
 
-把 DeepSeek Harness（DSH）桌面端的会话搬到手机上：一个自带地址的 WebView App，
-加一套让手机连回 Mac 上那个 DSH 进程的部署脚本。
+这个项目有两个 Android 入口。**Codex** 用来从手机接续 Mac 网页发起的任务，支持实时输出、审批、停止和继续对话。**DSH** 用来访问 Mac 上已有的 DeepSeek Harness 桌面会话。两个入口共用服务器和 SSH 隧道。
 
-手机和 Mac 看到的是**同一条实时流**——手机能看着 Mac 上的回答逐字输出，也能直接在
-这个会话里继续对话，不需要重开。
+## 使用 Codex
 
-```
-手机 (需开代理/VPN)
-  └─ Hysteria2 (UDP) ─> VPS
-        └─ OUTPUT DNAT ─> 127.0.0.1:28443 (nginx 注入会话 cookie)
-             └─ 127.0.0.1:8765
-                  └─ SSH 反向隧道（经本机 hysteria 出站）─> Mac:51682
-                                                   │ 端口自动发现
-                                                   ▼
-                                      DSH 桌面 host（端口每次启动随机）
-```
+1. Mac 浏览器打开本机网页，默认是 `http://127.0.0.1:7682/`。选工作目录，发出第一条消息。
+2. 手机连上已配置的代理，打开 **Codex**。点菜单栏的侧边栏按钮，按目录找到同一条对话。可以中途加入，也可以在审批等待时关闭页面，稍后回来处理。
+3. 对话行右侧的 `⋯` 提供重命名和永久删除。删除也会影响派生的子会话，页面会再次确认。
 
-DSH 的公网入口**不监听任何端口**：nginx 只绑 `127.0.0.1`，外部扫描看不到；手机必须
-开代理才能把流量送进服务器。
+[方案、能力边界和运维说明](docs/HANDOFF-codex-web.md) · [架构取舍与历史记录](docs/design.md)
 
-## 为什么需要服务器
+## 配置自己的服务器
 
-DSH 桌面 App 只监听 `127.0.0.1`，手机在公网直接连不到。这里用一台有公网 IP 的
-VPS 做纯转发：Mac 主动 `ssh -R` 把端口顶上去，服务器不跑任何 DSH 组件、不存数据。
-
-## 快速开始
-
-### 1. 配置
-
-编辑 `config.env`（唯一的配置源）：
+[config.env](config.env) 列出公共默认值。机器专用值放在仓库根目录的 `config.local.env`，同名项覆盖默认值。采用逐行 `KEY=value`，使用绝对路径，不使用 shell 引号、变量展开或行尾注释。
 
 ```ini
-DSH_PUBLIC_URL=http://192.0.2.21:28443/  # 公网 IP 字面量，不需要 DNS
-TUNNEL_PUBLIC_PORT=28443                   # nginx 在服务器回环上的端口
-TUNNEL_REMOTE_PORT=8765                    # ssh -R 绑定的回环端口
-SERVER_HOST=192.0.2.21
+# config.local.env 示例。以下地址仅用于说明。
+SERVER_HOST=203.0.113.10
 SERVER_USER=root
-DSH_LOCAL_PORT=51682
-DSH_AUTHORITY=127.0.0.1:61784              # nginx 改写后的 Host；cookie 绑定它（只是个 loopback 标签，与真实端口无关）
-DSH_COOKIE_DAYS=30                         # 会话 cookie 有效期
-APP_NAME=DSH
+SERVER_SSH_PORT=2222
+TUNNEL_PUBLIC_PORT=28443
+CODEX_WEB_PATH=/codex/
 ```
 
-### 2. 服务器
+| 配置项 | 影响范围 |
+| --- | --- |
+| `SERVER_HOST`、`SERVER_USER`、`SERVER_SSH_PORT` | 服务器部署、Mac 隧道和 SSH 连接 |
+| `SERVER_IP` | 服务器 DNAT 使用的公网 IPv4。SSH 主机为 IPv4 时自动沿用，使用域名时单独填写 |
+| `DSH_PUBLIC_URL`、`TUNNEL_PUBLIC_PORT` | 手机访问的源地址与服务器 nginx 回环监听端口。未指定 URL 时按 HTTP、服务器主机及入口端口组合 |
+| `CODEX_WEB_PATH` | Codex 手机入口路径，APK 和 nginx 共用，默认 `/codex/` |
+| `CODEX_WEB_LOCAL_PORT`、`CODEX_WEB_REMOTE_PORT` | Mac 网页监听端口和服务器上的 SSH 回环转发端口 |
+| `CODEX_WEB_CWD`、`CODEX_WEB_SOCKET` | 新对话的默认工作目录，以及 Mac 本机 daemon 的 Unix socket |
+| `HY2_SERVER`、`HY2_PORT`、`HY2_PORTS`、`HY2_SNI`、`TUNNEL_PROXY_PORT` | Mac 出站代理的服务地址、端口、TLS 主机名和本机监听端口 |
+| `TUNNEL_QUIET_START`、`TUNNEL_QUIET_END` | 隧道静默时段。默认 23:00 到次日 08:00，本机网页仍可使用 |
+
+手机 Basic Auth 账号和口令单独保存在本机 `.term-credentials`（`user=…` 和 `pass=…` 两行）。构建会把它们写入 Codex APK，APK 应只交给该账号的使用者。出站代理密码单独交给安装脚本。覆盖文件、凭据和生成的 App 资源均由 Git 忽略。
+
+## 部署与更新
+
+**服务器**需要 nginx、OpenSSH、iptables 和 systemd。用配置的 SSH 用户和端口完成服务器准备，首次安装可参考 `deploy/server-bootstrap.sh`。从 Mac 应用站点配置，SSH 账号需有管理 nginx 和 systemd 的权限。
 
 ```sh
-ssh root@<服务器地址> 'bash -s' < deploy/server-bootstrap.sh
+node scripts/render-config.js --deploy-site
 ```
 
-再部署入口站点（nginx 回环反代 + cookie 注入位 + OUTPUT DNAT，幂等可重跑）：
+只想查看生成的 nginx 文件时，可在 Mac 临时目录预览。此命令不连接服务器。
 
 ```sh
-ssh root@<服务器地址> 'bash -s' < deploy/server-site.sh
+preview="$(mktemp -d)"
+node scripts/render-config.js --render-site | PREFIX="$preview" bash
+cat "$preview/etc/nginx/sites-available/dsh"
+rm -r "$preview"
 ```
 
-可覆盖的变量：`DSH_PORT`(28443)、`TUNNEL_REMOTE_PORT`(8765)、
-`DSH_AUTHORITY`(127.0.0.1:61784)、`SERVER_IP`(自动探测)。
-加 `PREFIX=/tmp/dry` 只渲染不改线上，便于 diff。
-
-### 3. Mac
-
-先配隧道自己的出站代理（凭据不入库，写到 `~/Library/Application Support/dsh-webview/`）：
+**Mac** 需要正在运行的 Codex 共享 daemon。首次部署先用 `deploy/setup-tunnel-proxy.sh` 准备出站代理，在环境中提供 `HY2_PASSWORD` 和 `HY2_OBFS`。随后运行：
 
 ```sh
-ssh-copy-id root@<服务器地址>      # 一次性
-
-HY2_SERVER=<服务器IP> HY2_PASSWORD=<hysteria 密码> \
-HY2_OBFS=<salamander 密码> HY2_SNI=<伪装域名> \
-./deploy/setup-tunnel-proxy.sh
-
 ./deploy/install-macos.sh
 ```
 
-装上六个 launchd 启动项：
+安装器生成 Android 资源和 launchd 配置，并加载网页桥接、隧道、代理、调度与原有 DSH 服务。Codex 网页只监听本机回环地址。服务器 nginx 在配置的路径验证 Basic Auth，再经 SSH 隧道转到 Mac。
 
-| 启动项 | 作用 |
-| :--- | :--- |
-| `com.obcc.dsh-tunnel-proxy` | 本机 sing-box → 服务器 Hysteria2，给隧道提供出站 |
-| `com.obcc.dsh-phone-tunnel` | 反向隧道，断线自动重连 + 指数退避 |
-| `com.obcc.dsh-desktop-forward` | 固定入口 → 自动发现桌面 host 当前端口 |
-| `com.obcc.dsh-cookie` | 每天 04:17 重新签发会话 cookie 并推到服务器 |
-| `com.obcc.dsh-schedule` | 每 5 分钟核对静默时段，按需启停隧道与其出站 |
-| `com.obcc.dsh-term` | ttyd 终端入口（`codex resume`），仅绑 127.0.0.1 |
-
-日志在 `/tmp/dsh-webview-{tunnel,forward,cookie}.log`。
-卸载用 `./deploy/uninstall-macos.sh`。
-
-### 4. App
+**Android** 使用本地 Android SDK 和 JDK 17 构建。Codex 与 DSH 的包可以同时安装。
 
 ```sh
-./app/build.sh          # 生成 dsh-webview.apk
-adb install -r dsh-webview.apk
+./app-term/build.sh && adb install -r codex-term.apk
+# 如需 DSH 桌面入口
+./app/build.sh && adb install -r dsh-webview.apk
 ```
 
-不依赖 Gradle，用 SDK 自带的 aapt2 / d8 / apksigner 直接出包。
+仅改聊天页面时刷新即可。改手机入口地址、路径、凭据或原生界面时重新构建并覆盖安装。改 SSH、端口或路由时，按[配置生效范围](docs/HANDOFF-codex-web.md#配置变更如何生效)更新对应服务。
 
-## 认证：为什么不走 token
+## 其他入口
 
-DSH 的浏览器会话靠一次性 launch token 交换 cookie。但这个 token **每次启动随机生成、
-只存在进程内存**（不落日志、不落 cookie 库、stdout 是 unix socket），外部拿不到。
-
-而 cookie 本身是 HMAC 签名的：
-
-```
-名称: dsh-auth- + base64url(sha256(authority))
-值:   v1.{base64url(payload)}.{base64url(HMAC-SHA256(secret, payload))}
-payload: {version:1, authority, issuedAt, expiresAt}
-```
-
-`secret` 就在 `~/.dsh/.credentials.yaml` 的 `client-connection/browser-session` 里，
-所以 Mac 侧可以离线签发，等效于完成 token 交换，且可无限续期：
-
-- `deploy/mint-cookie.sh` 签发 → 推到服务器 `/etc/nginx/snippets/dsh-cookie.conf`
-- nginx 对该 location 注入 `Cookie` 头
-- `com.obcc.dsh-cookie` 每天重签一次
-
-## 手机端 Codex Web UI（进行中）
-
-在手机上以聊天界面使用 Mac 上的 Codex。**当前进度、未完成项、协议速查与调试命令全部在
-[`docs/HANDOFF-codex-web.md`](docs/HANDOFF-codex-web.md)**，接手前先读它。
-
-访问入口：`http://<服务器IP>:28443/codex/`（basic auth，与 `/term/` 同一份口令）
-
-## 手机终端（已否决，保留代码）
-
-除了 DSH 的 WebView，还挂了一个网页终端，用来在手机上 `codex resume`：
-
-```
-https://<服务器IP>:28443/term/     ← 端口与 DSH 相同，走同一条隧道
-用户名 dsh，口令在服务器 /root/dsh-term-password.txt
-```
-
-- 本机 `ttyd` 只绑 `127.0.0.1:7681`，经隧道第二路 `-R 127.0.0.1:8766` 暴露
-- 服务器 nginx 做 basic auth，口令不随仓库分发
-- **注意**：这是新起一个 `codex` 进程读同一份 rollout 文件，只能看到已落盘的历史并继续对话；
-  看不到另一个进程里正在流式输出的那一轮，也不要和桌面 App 同时写同一个会话
-
-## 静默时段
-
-Mac 出站的长连接不需要 24 小时挂着。默认 **23:00 关、08:00 开**：
-
-```sh
-./deploy/tunnel-schedule.sh --check        # 只打印判定
-NOW_OVERRIDE=23:30 ./deploy/tunnel-schedule.sh --check   # 按指定时刻试算
-./deploy/tunnel-schedule.sh                # 立即按当前时间执行一次
-```
-
-`com.obcc.dsh-schedule` 每 5 分钟跑一次，兼顾睡眠/唤醒后补跑；只在状态变化时写日志
-（`/tmp/dsh-webview-schedule.log`）。改时段只需要动 `config.env` 后重跑
-`./deploy/install-macos.sh`。
-
-## 目录
-
-| 路径 | 内容 |
-| :--- | :--- |
-| `config.env` | 唯一配置源 |
-| `scripts/render-config.js` | 生成 App 资源与 launchd 配置 |
-| `app/` | Android 客户端（单 Activity + WebView） |
-| `deploy/server-bootstrap.sh` | 服务器 sshd 准备 |
-| `deploy/desktop-forward.js` | 桌面端口自动发现转发 |
-| `deploy/mint-cookie.sh` | 签发会话 cookie 并下发 |
-| `deploy/install-macos.sh` | 安装 launchd 启动项 |
-| `docs/design.md` | 设计取舍与踩过的坑 |
-
-## 已知限制
-
-- **手机必须开代理**才能访问，否则流量到不了服务器（公网端口不监听）
-- 隧道经**本机 sing-box → 服务器 Hysteria2** 出站，墙侧只看到与手机同类的 UDP 流量。
-  服务器需要 `OUTPUT` 上对 22 与入口端口各一条 DNAT，否则 hysteria 自连自己会失败
-  （该机 hairpin 不可用）
-- cookie 格式取自 DSH 内部实现，DSH 升级后若鉴权改动需要重新核对
-- `forward.plist` 里写的是 node 的**绝对路径**，升级 node 后要重跑 `./deploy/install-macos.sh`
-- 只有 **DSH 桌面 App 作为宿主**时才能实时流；另起 `dsh --profile web` 是第二个进程，
-  读同一份会话日志会把正在进行的轮次判成「任务已停止」
-- 桌面 App 每次启动端口都会变，转发器按连接实时发现，不需要手工同步
+- DSH 桌面转发器根据监听进程发现桌面端的动态端口。DSH 的主机设置、会话认证和协议限制见[设计记录](docs/design.md)。
+- `/term/` 保留旧的 ttyd 终端。它可以恢复已落盘的 Codex 历史。需要中途查看网页任务或审批时使用 Codex 网页入口。
