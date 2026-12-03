@@ -18,6 +18,7 @@
     <key>TUNNEL_REMOTE_PORT</key><string>{{TUNNEL_REMOTE_PORT}}</string>
     <key>DSH_LOCAL_PORT</key><string>{{DSH_LOCAL_PORT}}</string>
     <key>TUNNEL_PROXY_PORT</key><string>{{TUNNEL_PROXY_PORT}}</string>
+    <key>TUNNEL_KEEP_AWAKE</key><string>{{TUNNEL_KEEP_AWAKE}}</string>
     <key>TERM_LOCAL_PORT</key><string>{{TERM_LOCAL_PORT}}</string>
     <key>TERM_REMOTE_PORT</key><string>{{TERM_REMOTE_PORT}}</string>
     <key>CODEX_WEB_LOCAL_PORT</key><string>{{CODEX_WEB_LOCAL_PORT}}</string>

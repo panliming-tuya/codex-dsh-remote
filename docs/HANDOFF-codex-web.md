@@ -29,6 +29,7 @@
 | 桥接 JS、依赖、默认工作目录或 daemon socket | 重启 `com.obcc.dsh-codexweb`。依赖有变动时先在 `deploy/codex-web` 安装锁定版本。 |
 | 本机端口、反向转发端口、SSH 用户或目标 VPS | 更新本机配置，按变化重建代理配置与 launchd 服务。服务器站点或转发端口有变动时，重部署 VPS 上的 nginx 和 DNAT。 |
 | 手机入口、Basic Auth 凭据或 Android 原生壳 | 更新 nginx 与本机对应配置，重新构建并覆盖安装 Codex APK。 |
+| 防空闲休眠 `TUNNEL_KEEP_AWAKE` | 渲染并重新加载 `com.obcc.dsh-phone-tunnel`，在开放时段用 `pmset -g assertions` 核对该进程的保活断言。 |
 | 静默时段 | 渲染并重新加载 `com.obcc.dsh-schedule`，确认活动任务包含新的日历触发点。 |
 
 本机浏览器从根路径访问桥接。远程 nginx 将 `CODEX_WEB_PATH`（默认 `/codex/`）映射到根路径，并保留原 Host；桥接允许自己的回环地址及配置的公开入口 authority。登记的网页会话 ID 存在 `~/Library/Application Support/dsh-webview/codex-web-threads.json`，会话正文由 daemon 管理。

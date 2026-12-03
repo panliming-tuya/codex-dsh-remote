@@ -68,6 +68,7 @@ TUNNEL_QUIET_END=08:00
 | `CODEX_WEB_CWD`、`CODEX_WEB_SOCKET` | Mac 本地默认工作目录和共享 daemon socket。 |
 | `CODEX_WEB_LOCAL_PORT`、`CODEX_WEB_REMOTE_PORT` | Mac 上的 Codex Web 端口和 VPS 回环上的反向转发端口。 |
 | `HY2_SERVER`、`HY2_PORT`、`HY2_PORTS`、`HY2_SNI`、`TUNNEL_PROXY_PORT` | Mac 的 Hysteria2 出站节点、跳跃端口、TLS 名称和本地代理端口。`HY2_SERVER` 留空时沿用 `SERVER_HOST`。 |
+| `TUNNEL_KEEP_AWAKE` | 默认 `1`。隧道守护运行期间防空闲休眠，屏幕可照常熄灭。设为 `0` 后使用系统原有的休眠策略。 |
 | `TUNNEL_QUIET_START`、`TUNNEL_QUIET_END` | Mac 的远程隧道关闭与恢复时间。仓库默认 23:00 关闭、08:00 恢复。本节示例覆盖为零点关闭。launchd 按 Mac 本地时间触发，睡眠错过的触发在唤醒后按当时的时间对齐状态。 |
 
 `config.env` 提供公共默认值。`config.local.env` 使用逐行 `KEY=value`，路径使用绝对路径，值不做 Shell 展开。
@@ -112,6 +113,8 @@ Mac 准备 Node.js、npm 和支持端口跳跃的 sing-box。启动脚本默认�
   ./deploy/install-macos.sh
 )
 ```
+
+检查电源保活时，用 `pmset -g assertions` 核对 `caffeinate` 的 `PreventUserIdleSystemSleep`，并确认该进程的 `-w` 参数对应隧道守护的 PID。静默时段卸载隧道守护后，它会自动释放这份断言。其他 App 或手动启动的保活进程各自管理，盖合屏幕和主动选择睡眠也由系统处理。
 
 ### Android 构建与安装
 

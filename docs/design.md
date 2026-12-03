@@ -61,5 +61,6 @@ nginx 对 DSH 请求改写 Host，并在客户端发送 Origin 时将 Origin 改
 
 - `config.env` 提供公共默认值，`config.local.env` 覆盖机器配置。渲染脚本生成启动项、Android 资源和服务器站点参数。Basic Auth 口令通过本地 `.term-credentials` 写入 Codex APK。Mac sing-box 的认证和混淆密码写入用户目录中的代理配置。
 - `com.obcc.dsh-schedule` 在静默的开始与结束时分别触发，按 Mac 本地时间启停常驻隧道和它专用的 sing-box。装载时也会按当前时间对齐。睡眠错过的事件在唤醒时补跑，脚本按当时的时间决定状态。
+- `TUNNEL_KEEP_AWAKE` 默认开启。隧道守护用 `caffeinate -i -w` 绑定自己的进程生命周期，隧道开放和重连期间保持 Mac 可响应。守护退出时释放空闲休眠断言，系统的长期电源设置和屏幕休眠仍由 macOS 管理。
 - `/term/` 保留从手机启动 Codex CLI 的兼容路径。CLI 进程恢复的是会话历史。网页入口通过共享 daemon 接续正在执行的任务。
 - Git 忽略覆盖配置、生成的资源、签名密钥和 APK。部署入口与凭据使用本机文件，仓库内的脚本和样例使用占位值。
