@@ -1,6 +1,6 @@
 # Codex & DSH Remote · AI 部署手册
 
-链路由三部分组成。VPS 提供 Hysteria2 节点和只监听回环的 nginx 入口。Mac 使用 sing-box 连接同一节点，建立 SSH 反向转发。手机连上该节点后，打开 Codex 或 DSH 入口。
+VPS 提供 Hysteria2 节点和只监听回环的 nginx 入口。Mac 的常驻 SSH 反向隧道先接入本机 sing-box，再通过 Hysteria2（UDP）连接 VPS。手机连上该节点后，打开 Codex 或 DSH 入口。SSH 部署命令、起隧道前清理旧转发及 DSH Cookie 刷新仍可能短时直连。端口和两段流量见 [系统设计](design.md#两段网络连接)。
 
 ## 0. 预检与执行顺序
 
@@ -18,7 +18,7 @@
 
 使用带 systemd 的 Debian 或 Ubuntu、公网 IPv4，并准备 root SSH 公钥登录。已有节点可核对 Hysteria2 的端口和凭据后直接进入第 2 步。
 
-在 Mac 上从 [Hysteria2 部署 Gist](https://gist.github.com/panliming-tuya/70e6f35c9db83863f1ed35923d912aa4) 下载脚本。下方命令使用已核对的脚本版本。运行前将服务器地址和 SSH 端口换成实际值。
+在 Mac 上从 [Hysteria2 部署 Gist](https://gist.github.com/panliming-tuya/70e6f35c9db83863f1ed35923d912aa4) 下载脚本。下方命令使用已核对的脚本版本。运行前将服务器地址和 SSH 端口换成实际值。先确认目标是新 VPS，Gist 会安装服务并修改系统网络配置。
 
 ```bash
 SERVER_HOST=203.0.113.10
@@ -68,7 +68,7 @@ TUNNEL_QUIET_END=08:00
 | `CODEX_WEB_CWD`、`CODEX_WEB_SOCKET` | Mac 本地默认工作目录和共享 daemon socket。 |
 | `CODEX_WEB_LOCAL_PORT`、`CODEX_WEB_REMOTE_PORT` | Mac 上的 Codex Web 端口和 VPS 回环上的反向转发端口。 |
 | `HY2_SERVER`、`HY2_PORT`、`HY2_PORTS`、`HY2_SNI`、`TUNNEL_PROXY_PORT` | Mac 的 Hysteria2 出站节点、跳跃端口、TLS 名称和本地代理端口。`HY2_SERVER` 留空时沿用 `SERVER_HOST`。 |
-| `TUNNEL_QUIET_START`、`TUNNEL_QUIET_END` | Mac 的远程隧道关闭与恢复时间。示例为零点关闭，08:00 恢复，按 macOS 本地时间执行。 |
+| `TUNNEL_QUIET_START`、`TUNNEL_QUIET_END` | Mac 的远程隧道关闭与恢复时间。仓库默认 23:00 关闭、08:00 恢复。本节示例覆盖为零点关闭。launchd 按 Mac 本地时间触发，睡眠错过的触发在唤醒后按当时的时间对齐状态。 |
 
 `config.env` 提供公共默认值。`config.local.env` 使用逐行 `KEY=value`，路径使用绝对路径，值不做 Shell 展开。
 
@@ -95,7 +95,7 @@ rm -r "$preview"
 
 ## 3. 启用 Mac 与手机
 
-Mac 准备 Node.js、npm 和支持端口跳跃的 sing-box。启动脚本默认使用 `~/.local/bin/sing-box`。确认 Codex App 及共享 daemon 正在运行。安装器需要当前 Mac 用户能以公钥直接 SSH 登录 VPS 执行管理操作。
+Mac 准备 Node.js、npm 和支持端口跳跃的 sing-box。启动脚本默认使用 `~/.local/bin/sing-box`。使用 Codex 时，确认 Codex App 及共享 daemon 正在运行。使用 DSH 时，先启动桌面 App，并确认 Mac 上供启动项调用的 `python3` 能导入 `yaml`（PyYAML），供 Cookie 签发使用。仅旧 `/term/` 入口需要 ttyd，模板指向 `/opt/homebrew/bin/ttyd`。安装器会短时直连 SSH，检查当前 Mac 用户的公钥登录。
 
 在 Bash 中输入第 1 步取得的 Hysteria2 密码与 Salamander 密码。代理配置写到用户目录，权限为 `0600`。Mac 出站配置兼容 Gist 的自签证书，当前生成器将 sing-box 的 `tls.insecure` 设为 `true`。
 
@@ -115,7 +115,7 @@ Mac 准备 Node.js、npm 和支持端口跳跃的 sing-box。启动脚本默认�
 
 ### Android 构建与安装
 
-在 Mac 上确认 Android SDK、JDK 17 和目标设备。按范围构建 Codex、DSH 或两者。下方示例的 `ANDROID_SERIAL` 需设为 `adb devices -l` 查到的目标序列号。
+在 Mac 上确认 Android SDK Platform 36、Build Tools 36.0.0、JDK 17 和目标设备。按范围构建 Codex、DSH 或两者。下方示例的 `ANDROID_SERIAL` 需设为 `adb devices -l` 查到的目标序列号。
 
 ```bash
 # Codex 入口
@@ -126,21 +126,20 @@ Mac 准备 Node.js、npm 和支持端口跳跃的 sing-box。启动脚本默认�
 
 手机代理选择这台 VPS 的 Hysteria2 节点，将应用访问流量路由到该节点。使用 DSH 入口时，在 Mac 上启动 DeepSeek Harness。只有网页前端改动时刷新页面即可。手机入口、凭据或原生界面有变动时按需重新构建并安装。
 
-
 备用 VPS 使用相同的服务器准备步骤。Mac 上另准备支持备用节点的 sing-box 配置文件，再通过 `BACKUP_HOST` 和必要的 `CFG`、`BACKUP_PROXY_PORT` 参数启动 `deploy/backup-tunnel.sh`。代理配置的监听端口要与 `BACKUP_PROXY_PORT` 一致。
 
 ## 4. 验收与定位
 
 | 检查点 | 验证方式 |
 | --- | --- |
-| Mac 上的 Codex 服务 | `curl -fsS http://127.0.0.1:7682/health` 默认返回共享 daemon 的健康状态 |
-| VPS 上的 Hysteria2 | `systemctl is-active hysteria-server` 与 `ss -lun` 检查服务和 UDP 监听 |
-| VPS 上的站点与转发 | `nginx -t`、`systemctl is-active dsh-dnat`、`ss -lnt` 核对回环上的 nginx 与 SSH 转发端口 |
-| Mac 上的隧道 | `launchctl print "gui/$(id -u)/com.obcc.dsh-phone-tunnel"` 查看状态，失败时查看 `/tmp/dsh-webview-tunnel.log` |
-| 手机端到端 | 打开 Codex，确认列表可加载，再进入 Mac 网页发起的测试会话确认能收到实时输出 |
+| Mac 上的 Codex 服务 | 用配置的 `CODEX_WEB_LOCAL_PORT` 请求 `/health`（默认 `http://127.0.0.1:7682/health`），再在 Mac 网页打开会话列表。 |
+| Mac 上的 DSH 转发 | 确认桌面 App 运行，核对 `com.obcc.dsh-desktop-forward` 及动态端口发现日志 `/tmp/dsh-webview-forward.log`。查 `/tmp/dsh-webview-cookie.log` 确认签发和 nginx 重载。 |
+| VPS 上的 Hysteria2 | `systemctl is-active hysteria-server` 与 `ss -lun` 检查服务和 UDP 监听。 |
+| VPS 上的站点与转发 | `nginx -t`、`systemctl is-active dsh-dnat`、`ss -lnt` 核对 nginx 和反向转发仅监听回环。 |
+| Mac 上的常驻隧道 | `launchctl print "gui/$(id -u)/com.obcc.dsh-phone-tunnel"` 核对任务状态。确认运行中的 SSH 参数含本地 `ProxyCommand`，用 `lsof` 核对代理端口上的本地 TCP 和 sing-box 的对外 UDP。失败时看 `/tmp/dsh-webview-tunnel.log`。 |
+| 手机端到端 | 选择对应的 Hysteria2 节点。Codex 打开列表后进入 Mac 网页发起的测试会话并核对实时输出。启用 DSH 时，核对手机能打开 Mac 正在使用的会话。 |
 
-网页完全打不开时，先核对手机节点、静默时段和 DNAT。nginx 返回 502 时，先检查服务器上的 Codex 反向转发端口和 Mac 本地健康检查。网页已打开但列表失败时，检查共享 daemon 的会话查询。各项变更的生效范围见 [Codex 运维说明](HANDOFF-codex-web.md#配置变更如何生效)。
-
+手机打不开时，依次检查节点、静默时段、VPS nginx 与 DNAT、VPS 回环转发端口，以及 Mac 本机服务。Codex 页面能打开但列表报错时，检查 daemon 查询。列表正常但进会话重连时，检查 SSE 的首帧和实时增量。详细见 [Codex 分段排查](HANDOFF-codex-web.md#分段排查) 和 [配置生效范围](HANDOFF-codex-web.md#配置变更如何生效)。
 
 ### 验收报告
 
