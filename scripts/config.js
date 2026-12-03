@@ -29,6 +29,14 @@ function loadConfig(dir = root) {
   config.DSH_PUBLIC_URL ||= 'http://' + config.SERVER_HOST + ':' + config.TUNNEL_PUBLIC_PORT + '/';
   const url = new URL(config.DSH_PUBLIC_URL);
   if (!['http:', 'https:'].includes(url.protocol) || !/^[a-z0-9][a-z0-9.-]*$/i.test(url.hostname) || url.username || url.password || url.search || url.hash) throw new Error('DSH_PUBLIC_URL 需要 HTTP(S) 入口地址');
+  if (config.INSTANCE_ID) {
+    if (!/^[a-z][a-z0-9_]{0,19}$/.test(config.INSTANCE_ID)) throw new Error('INSTANCE_ID 无效');
+    if (config.SERVER_USER !== 'dsh_' + config.INSTANCE_ID) throw new Error('命名实例需要使用 dsh_<INSTANCE_ID> SSH 账号');
+    if (!net.isIPv4(config.SERVER_HOST) || config.SERVER_IP !== config.SERVER_HOST ||
+        url.hostname !== config.SERVER_HOST || url.protocol !== 'http:' || url.pathname !== '/' ||
+        url.port !== config.TUNNEL_PUBLIC_PORT || config.CODEX_WEB_PATH !== '/codex/' ||
+        config.DSH_AUTHORITY !== '127.0.0.1:61784') throw new Error('命名实例需要使用清单中的 IPv4、入口端口、/codex/ 和默认 DSH authority');
+  }
   if (!/^\/(?:[\w-]+\/)+$/.test(config.CODEX_WEB_PATH) || config.CODEX_WEB_PATH.startsWith('/term/')) throw new Error('CODEX_WEB_PATH 需要独立的目录路径，如 /codex/');
   if (!/^(?:localhost|127\.0\.0\.1):\d{1,5}$/.test(config.DSH_AUTHORITY)) throw new Error('DSH_AUTHORITY 需要回环主机和端口');
   for (const key of ['CODEX_WEB_CWD','CODEX_WEB_SOCKET']) {

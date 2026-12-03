@@ -11,6 +11,8 @@ import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
+import android.webkit.HttpAuthHandler;
+import com.obcc.dshremote.Connections;
 import android.webkit.DownloadListener;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -38,6 +40,8 @@ public class MainActivity extends Activity {
     private static final String KEY_URL = "url";
 
     private WebView web;
+    private Connections connections;
+    private Connections.Profile profile;
     private ValueCallback<Uri[]> pendingFiles;
     private boolean tokenAttempted;
 
@@ -52,6 +56,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        connections = new Connections(this, home(), false, getString(R.string.instance_id),
+                getString(R.string.dsh_user), getString(R.string.dsh_pass));
+        profile = connections.active();
         CookieManager.getInstance().setAcceptCookie(true);
         WebView.setWebContentsDebuggingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
@@ -92,8 +99,16 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                String scheme = request.getUrl().getScheme();
+                if (profile == null || (!"http".equals(scheme) && !"https".equals(scheme))) return null;
+                return profile.rejectForeignRequest(request.getUrl().toString());
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
+                if (profile != null) return !profile.contains(uri.toString());
                 String host = uri.getHost();
                 if (host != null && host.equals(getString(R.string.dsh_host))) return false;
                 openExternally(uri);
@@ -106,14 +121,20 @@ public class MainActivity extends Activity {
                 // Self-signed deployment: accept only the pinned leaf certificate.
                 String pin = getString(R.string.dsh_cert_pin);
                 String offered = fingerprint(error.getCertificate());
-                if (offered != null && offered.equalsIgnoreCase(pin)) handler.proceed();
+                if (profile == null && offered != null && offered.equalsIgnoreCase(pin)) handler.proceed();
                 else handler.cancel();
+            }
+
+            @Override
+            public void onReceivedHttpAuthRequest(WebView view, HttpAuthHandler handler,
+                                                  String host, String realm) {
+                if (profile == null || !profile.authenticate(handler, host, realm)) handler.cancel();
             }
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request,
                                             android.webkit.WebResourceResponse response) {
-                if (!request.isForMainFrame() || response == null) return;
+                if (profile != null || !request.isForMainFrame() || response == null) return;
                 if (response.getStatusCode() != 401) return;
                 if (!tokenAttempted) {
                     tokenAttempted = true;
@@ -155,7 +176,9 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (state != null) {
+        if (profile != null) {
+            web.loadUrl(profile.url);
+        } else if (state != null && !state.getBoolean("namedConnection")) {
             web.restoreState(state);
         } else {
             web.loadUrl(startUrl());
@@ -252,6 +275,10 @@ public class MainActivity extends Activity {
 
     @Override
     public boolean onOptionsItemSelected(android.view.MenuItem item) {
+        if (item.getItemId() == R.id.action_connections) {
+            connections.show();
+            return true;
+        }
         if (item.getItemId() == R.id.action_sidebar) {
             // The page folds its sidebar away on phone widths and scrolls its own
             // toggle off-screen, so the app bar carries a permanent one.
@@ -279,6 +306,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
+        out.putBoolean("namedConnection", profile != null);
         web.saveState(out);
     }
 
