@@ -31,6 +31,14 @@ function renderTemplates(config) {
     PROJECT_DIR: ROOT,
     NODE_BIN: process.execPath,
   };
+  for (const key of ['TUNNEL_QUIET_START', 'TUNNEL_QUIET_END']) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(config[key]);
+    if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) {
+      throw new Error(key + ' 需要有效的 HH:MM 时间');
+    }
+    replacements[key + '_HOUR'] = Number(match[1]);
+    replacements[key + '_MINUTE'] = Number(match[2]);
+  }
   const rendered = [];
   for (const name of fs.readdirSync(dir)) {
     if (!name.endsWith('.template')) continue;

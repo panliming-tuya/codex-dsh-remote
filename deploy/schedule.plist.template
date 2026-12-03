@@ -15,8 +15,17 @@
     <key>TUNNEL_QUIET_END</key><string>{{TUNNEL_QUIET_END}}</string>
   </dict>
   <key>RunAtLoad</key><true/>
-  <key>StartInterval</key>
-  <integer>300</integer>
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict>
+      <key>Hour</key><integer>{{TUNNEL_QUIET_START_HOUR}}</integer>
+      <key>Minute</key><integer>{{TUNNEL_QUIET_START_MINUTE}}</integer>
+    </dict>
+    <dict>
+      <key>Hour</key><integer>{{TUNNEL_QUIET_END_HOUR}}</integer>
+      <key>Minute</key><integer>{{TUNNEL_QUIET_END_MINUTE}}</integer>
+    </dict>
+  </array>
   <key>StandardOutPath</key><string>/tmp/dsh-webview-schedule.log</string>
   <key>StandardErrorPath</key><string>/tmp/dsh-webview-schedule.log</string>
 </dict>

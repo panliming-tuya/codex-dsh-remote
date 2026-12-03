@@ -160,10 +160,9 @@ token 存起来复用"。
 出站长连接不需要全天候。`tunnel-schedule.sh` 按 `TUNNEL_QUIET_START/END`
 判定当前该 up 还是 down，再对两个 LaunchAgent 做 bootstrap/bootout。
 
-为什么不用 launchd 的 `StartCalendarInterval` 定点启停：Mac 会睡眠，
-定点任务在睡眠中不执行，醒来后也不保证补跑；而 `StartInterval=300` 的
-轮询在唤醒后会立即补一次，状态最终一致。脚本自己记录 `schedule.state`，
-只在状态翻转时写日志，平时无噪音。
+launchd 用 `StartCalendarInterval` 在静默时段的起止时刻执行脚本。
+`RunAtLoad` 在加载时按当前时间对齐状态。若 Mac 睡着，错过的触发会在唤醒时合并执行，
+脚本按唤醒时的时间决定启停。脚本记录 `schedule.state`，只在执行启停时写日志。
 
 ## 7.3 Codex 的共享 daemon
 
