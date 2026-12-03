@@ -9,7 +9,13 @@
 | **Codex** | 查看网页发起的任务和实时输出、审批、停止或追问。支持浏览历史和切换会话，切回时恢复阅读位置。 |
 | **DSH** | 打开 Mac 上正在运行的 DeepSeek Harness 桌面会话。 |
 
-两个入口共用一台 VPS。Mac 的常驻 SSH 反向隧道通过本机 sing-box，经 Hysteria2（UDP）连到 VPS。安装部署、清理旧隧道或刷新 DSH Cookie 时，仍可能短时直连 SSH。[Codex 能力与运维说明](docs/HANDOFF-codex-web.md)
+[Codex 能力与运维说明](docs/HANDOFF-codex-web.md)
+
+## 为什么使用 Hysteria2
+
+Mac 在家用网络里也能主动连接 VPS，由 SSH 反向转发把手机请求带回 Mac，家里路由器无需开放入站端口。项目用 Hysteria2 把常驻 SSH 承载在 QUIC/UDP 上，减少对直接跨网 TCP SSH 长连接的依赖。Mac 上的 sing-box 负责这层出站。部署、清理旧隧道和刷新 DSH Cookie 时，仍可能短时直连 SSH。[Hysteria2 协议说明](https://v2.hysteria.network/docs/developers/Protocol/)
+
+手机也连接同一个 Hysteria2 节点，从 VPS 内部访问只监听回环的网页入口。Codex 和 DSH 的网页端口因此无需直接开放到公网。[链路与端口图](docs/design.md#两段网络连接)
 
 ## 部署前需要什么
 
