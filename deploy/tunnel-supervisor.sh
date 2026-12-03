@@ -36,6 +36,11 @@ reap_zombie() {
          done" >/dev/null 2>&1 || true
 }
 
+# 静默时段卸载守护进程，caffeinate 会随被观察的 PID 退出而释放断言。
+if [ "${TUNNEL_KEEP_AWAKE:-1}" = "1" ]; then
+    /usr/bin/caffeinate -i -w "$$" &
+fi
+
 while true; do
     reap_zombie
 
