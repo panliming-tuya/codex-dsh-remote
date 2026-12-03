@@ -9,7 +9,7 @@ Pick up your Mac's Codex or DeepSeek Harness sessions on Android. Your session k
 | **Codex** | Follow live output from tasks started in the web UI, approve actions, stop a task, or send a follow-up. Browse history and return to the same reading position when switching sessions. |
 | **DSH** | Open an existing DeepSeek Harness desktop session running on the Mac. |
 
-Both apps share a VPS and a reverse SSH tunnel. [Codex capabilities and operations notes (Chinese)](docs/HANDOFF-codex-web.md)
+Both apps share a VPS. The Mac’s persistent reverse SSH tunnel reaches the VPS through local sing-box over Hysteria2 (UDP). Deployment, cleanup of stale tunnels, and DSH cookie refresh may still make brief direct SSH connections. [Codex capabilities and operations notes (Chinese)](docs/HANDOFF-codex-web.md)
 
 ## What you need
 

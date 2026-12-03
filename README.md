@@ -9,7 +9,7 @@
 | **Codex** | 查看网页发起的任务和实时输出、审批、停止或追问。支持浏览历史和切换会话，切回时恢复阅读位置。 |
 | **DSH** | 打开 Mac 上正在运行的 DeepSeek Harness 桌面会话。 |
 
-两个入口共用一台 VPS 和 SSH 反向隧道。[Codex 能力与运维说明](docs/HANDOFF-codex-web.md)
+两个入口共用一台 VPS。Mac 的常驻 SSH 反向隧道通过本机 sing-box，经 Hysteria2（UDP）连到 VPS。安装部署、清理旧隧道或刷新 DSH Cookie 时，仍可能短时直连 SSH。[Codex 能力与运维说明](docs/HANDOFF-codex-web.md)
 
 ## 部署前需要什么
 
