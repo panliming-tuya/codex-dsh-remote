@@ -1,4 +1,4 @@
-# DSH-webview
+# Mac Session Bridge
 
 这个项目有两个 Android 入口。**Codex** 用来从手机接续 Mac 网页发起的任务，支持实时输出、审批、停止和继续对话。**DSH** 用来访问 Mac 上已有的 DeepSeek Harness 桌面会话。两个入口共用服务器和 SSH 隧道。
 
@@ -38,28 +38,7 @@ CODEX_WEB_PATH=/codex/
 
 ## 部署与更新
 
-**服务器**需要 nginx、OpenSSH、iptables 和 systemd。用配置的 SSH 用户和端口完成服务器准备，首次安装可参考 `deploy/server-bootstrap.sh`。从 Mac 应用站点配置，SSH 账号需有管理 nginx 和 systemd 的权限。
-
-```sh
-node scripts/render-config.js --deploy-site
-```
-
-只想查看生成的 nginx 文件时，可在 Mac 临时目录预览。此命令不连接服务器。
-
-```sh
-preview="$(mktemp -d)"
-node scripts/render-config.js --render-site | PREFIX="$preview" bash
-cat "$preview/etc/nginx/sites-available/dsh"
-rm -r "$preview"
-```
-
-**Mac** 需要正在运行的 Codex 共享 daemon。首次部署先用 `deploy/setup-tunnel-proxy.sh` 准备出站代理，在环境中提供 `HY2_PASSWORD` 和 `HY2_OBFS`。随后运行：
-
-```sh
-./deploy/install-macos.sh
-```
-
-安装器生成 Android 资源和 launchd 配置，并加载网页桥接、隧道、代理、调度与原有 DSH 服务。Codex 网页只监听本机回环地址。服务器 nginx 在配置的路径验证 Basic Auth，再经 SSH 隧道转到 Mac。
+从空白 VPS 开始，按[部署手册](docs/DEPLOYMENT.md)安装 Hysteria2、配置服务器入口和 Mac 隧道，再进行分段验收。已有 Hysteria2 节点可从手册的服务器入口步骤开始。
 
 **Android** 使用本地 Android SDK 和 JDK 17 构建。Codex 与 DSH 的包可以同时安装。
 

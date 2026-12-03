@@ -39,4 +39,4 @@ fi
 echo "--- 生效配置 ---"
 grep -E '^[[:space:]]*(GatewayPorts|ClientAliveInterval|ClientAliveCountMax)' "$CONFIG"
 echo
-echo "完成。确认防火墙/安全组已放行：SSH 端口，以及隧道对外端口（config.env 里的 TUNNEL_PUBLIC_PORT）。"
+echo "完成。确认管理端能访问 SSH 端口。手机网页入口由 nginx 监听在服务器回环地址，通过 Hysteria2 访问。"
